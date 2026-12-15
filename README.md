@@ -1,0 +1,75 @@
+# Photo Match
+
+A memory match game made from your own photos. Plain HTML, CSS and JavaScript, with no build step.
+
+- Pick 6–12 photos from your device. They're cropped to squares, shrunk and saved **only in this browser on this device** (IndexedDB). Nothing is uploaded.
+- Easy (6 pairs), Medium (8), Hard (12). If you saved more photos than a level needs, each game uses a random set.
+- Shows a move counter, a timer and your best score for each level.
+- Works offline and opens full screen once it's added to the Home Screen.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `index.html` | The page |
+| `styles.css` | Look, layout and flip animations |
+| `app.js` | Game logic and on-device photo storage |
+| `manifest.webmanifest` | Home Screen app settings (name, icons, full screen) |
+| `sw.js` | Offline support |
+| `icons/` | App icons, including `apple-touch-icon.png` for iPhone and iPad |
+| `.nojekyll` | Tells GitHub Pages to serve the files exactly as they are |
+
+## Try it locally
+
+On your Mac, in this folder:
+
+```bash
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000 on the Mac.
+
+**On your iPhone or iPad (same Wi-Fi as the Mac):**
+
+1. Find the Mac's local IP address: System Settings → Wi-Fi → Details next to your network, or run `ipconfig getifaddr en0` in Terminal.
+2. In Safari on the device, go to `http://<that-ip>:8000` (for example `http://192.168.1.23:8000`).
+3. If the Mac asks whether to allow incoming connections for Python, click Allow.
+
+Over a plain `http://` address the game works fully, but offline mode is off. For the full Home Screen app, use the GitHub Pages address below.
+
+## Publish on GitHub Pages
+
+**Using the GitHub website (no Terminal needed):**
+
+1. Sign in at github.com and click **New repository**. Name it `photo-match`, set it to **Public**, and create it.
+2. Click **uploading an existing file**, then drag in everything from this folder (including the `icons` folder). Click **Commit changes**.
+   - `.nojekyll` is hidden on a Mac. In Finder, press Cmd+Shift+. to show it. The site works without it.
+3. Go to **Settings → Pages**. Under "Build and deployment", set Source to **Deploy from a branch**, Branch to **main** and folder **/ (root)**, then **Save**.
+4. After a minute or two the page shows your address: `https://<your-username>.github.io/photo-match/`.
+
+**Or with git in Terminal:**
+
+```bash
+cd photo-match
+git init -b main
+git add .
+git commit -m "Photo Match game"
+gh repo create photo-match --public --source=. --push   # or add a remote and git push
+```
+
+Then turn on Pages as in step 3.
+
+## Add it to the Home Screen
+
+1. Open your GitHub Pages address in **Safari** on the iPhone or iPad.
+2. Tap **Share** → **Add to Home Screen** → **Add**.
+3. Open it from the Home Screen. It runs full screen like an app.
+
+Good to know:
+- The Home Screen app keeps its **own** storage, separate from Safari. Pick your photos inside the Home Screen app.
+- Photos stay on each device separately. A phone and an iPad each have their own set.
+- Deleting the Home Screen app or clearing Safari website data removes the saved photos.
+
+## Updating the game later
+
+Edit the files and upload or push them again. If you change any file, also bump the version in `sw.js` (`photo-match-v1` → `photo-match-v2`). The Home Screen app picks up the new version the next time it's opened (sometimes it takes two launches).

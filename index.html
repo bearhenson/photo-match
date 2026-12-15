@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Photo Match</title>
+  <meta name="description" content="A memory match game made from your own photos.">
+  <meta name="theme-color" content="#FFE3CF">
+
+  <!-- Home Screen / full-screen app support -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Photo Match">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- START SCREEN -->
+  <main id="start" class="screen active">
+    <div class="start-card">
+      <h1 class="title">Photo <span>Match</span></h1>
+      <p class="subtitle">Turn your favorite photos into a memory game.</p>
+
+      <div id="thumbs" class="thumbs" aria-live="polite"></div>
+      <p id="photoStatus" class="status">Pick 6 to 12 photos to get started.</p>
+
+      <label class="btn btn-secondary" for="filePicker" id="pickLabel">
+        <span aria-hidden="true">🖼️</span> <span id="pickText">Pick photos</span>
+      </label>
+      <input id="filePicker" type="file" accept="image/*" multiple hidden>
+
+      <fieldset class="difficulty" id="difficulty">
+        <legend>Difficulty</legend>
+        <div class="seg">
+          <button type="button" data-pairs="6">Easy<small>6 pairs</small></button>
+          <button type="button" data-pairs="8">Medium<small>8 pairs</small></button>
+          <button type="button" data-pairs="12">Hard<small>12 pairs</small></button>
+        </div>
+      </fieldset>
+
+      <button type="button" id="playBtn" class="btn btn-primary" disabled>Play!</button>
+      <p class="privacy">🔒 Your photos stay on this device. Nothing is uploaded.</p>
+    </div>
+  </main>
+
+  <!-- GAME SCREEN -->
+  <section id="game" class="screen">
+    <header class="hud">
+      <button type="button" id="homeBtn" class="icon-btn" aria-label="Back to start">←</button>
+      <div class="stat"><span class="label">Moves</span><span id="moves" class="value">0</span></div>
+      <div class="stat"><span class="label">Time</span><span id="time" class="value">0:00</span></div>
+      <button type="button" id="restartBtn" class="icon-btn" aria-label="Reshuffle">↻</button>
+    </header>
+    <div id="boardWrap" class="board-wrap">
+      <div id="board" class="board"></div>
+    </div>
+  </section>
+
+  <!-- WIN OVERLAY -->
+  <div id="win" class="overlay" hidden>
+    <div id="confetti" class="confetti" aria-hidden="true"></div>
+    <div class="win-card" role="dialog" aria-labelledby="winTitle">
+      <div class="win-emoji" aria-hidden="true">🎉</div>
+      <h2 id="winTitle">You did it!</h2>
+      <div class="win-stats">
+        <div><span class="label">Moves</span><span id="winMoves" class="value">0</span></div>
+        <div><span class="label">Time</span><span id="winTime" class="value">0:00</span></div>
+      </div>
+      <p id="winBest" class="best"></p>
+      <button type="button" id="againBtn" class="btn btn-primary">Play again</button>
+      <button type="button" id="winHomeBtn" class="btn btn-link">Change photos or difficulty</button>
+    </div>
+  </div>
+
+  <div id="loading" class="overlay loading" hidden>
+    <div class="spinner"></div>
+    <p>Getting your photos ready…</p>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
