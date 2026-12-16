@@ -5,13 +5,13 @@ A memory match game made from your own photos, NASA's pictures, or calming natur
 **Play it:** https://bearhenson.github.io/photo-match/ (add it to your Home Screen for a full-screen app: see below).
 
 - **Three kinds of photos** (the Photos choice on the start screen):
-  - **🖼️ Mine**: pick 6–12 photos from your device. They're cropped to squares, shrunk and saved **only in this browser on this device** (IndexedDB). Nothing is uploaded.
+  - **🖼️ Mine**: pick 6–12 photos from your device. They're cropped to squares, shrunk and saved **only in this browser on this device** (IndexedDB), with the date and place each was taken (below). Nothing is uploaded.
   - **🚀 NASA**: space and Earth pictures, **half from NASA's own sites** (the Astronomy Picture of the Day, the NASA Image Library and the EPIC camera's whole-Earth photos) **and half from NASA's account on Unsplash**, as in Nature Frames (Easy and Medium games keep the half-and-half too). NASA's files are loaded at a smaller size so they arrive quickly. If NASA's sites are slow, the game waits for them, with the usual cheerful messages; if they're down, Unsplash fills in so you can still play.
   - **🌿 Zen**: the calming photos from Nature Frames' Zen mode: calm lakes, misty forests, ocean shores, waterfalls, green meadows and mountain valleys. Very dark or loud red photos are left out, as in Zen mode.
 - NASA and Zen pictures come from the photo list that [Nature Frames · Web](https://github.com/bearhenson/nature-frames-web) publishes and refreshes every 3 hours. Photo Match only reads that list and loads the pictures: no keys and no Unsplash API requests. **Every game deals a new set**, and pictures from recent games come up last. A game's pictures load before it starts, so cards flip instantly; any that won't load are swapped for others. These need an internet connection.
 - **You can see it working while pictures load.** Cheerful notes take turns every few seconds, saying where the pictures come from ("🚀 Calling NASA and Unsplash for space pictures…", "🌊 Waiting for the perfect wave…") with a count such as "5 of 12 ready". Each thumbnail pops in as its picture arrives, in place of a shimmering square. If loading takes a while, a "hang tight" note joins in, and there's a little cheer when the set is ready ("🎉 Liftoff!"). If the next game's pictures are still on their way when you press ↻ or **Play again**, a progress bar shows the same messages.
 - **Credit for every picture**, as Unsplash and NASA ask. While you play, each matched pair's title and photographer (with links) show under the board.
-- **Before you play, tap a thumbnail to learn more.** The pictures for the next game show as thumbnails on the start screen ("👆 Tap a picture to see who took it"). Tap one and it grows and flips over, just like the tiles after a game (below), with its credits and links. Pictures still loading can be tapped as soon as they arrive.
+- **Before you play, tap a thumbnail to learn more.** The pictures for the next game show as thumbnails on the start screen ("👆 Tap a picture to see who took it"). Tap one and it grows and flips over, just like the tiles after a game (below), with its credits and links (with your own photos: "👆 Tap a photo to see when and where it was taken"). Pictures still loading can be tapped as soon as they arrive.
 - **When and where your own photos were taken.** Tap one of your photos (before or after a game) and its card flips to show:
   - the date and time it was taken, and how long ago ("3 years ago", or "🎂 5 years ago today!" on its anniversary)
   - 📍 **where it was taken, by name and address** ("Golden Gate Bridge · San Francisco, California, United States"), linked to Apple Maps on iPhone, iPad and Mac and Google Maps elsewhere. The name comes from OpenStreetMap's free place-name service (Nominatim): when you open a photo's card, only that spot's map position is sent to it, never the photo. Names are remembered on your device, so each spot is looked up once. Without a connection, the card shows the map link and the coordinates instead.
@@ -32,7 +32,7 @@ A memory match game made from your own photos, NASA's pictures, or calming natur
 - Easy (6 pairs), Medium (8), Hard (12). If you saved more photos than a level needs, each game uses a random set.
 - Shows a move counter, a timer and your best score for each level (kept separately for your photos, NASA and Zen).
 - **Fits iPhone, iPad and computers, upright or on their side.** On a phone held sideways, the start screen sits in two columns (photos on the left; difficulty, sound and Play on the right), the win card puts the buttons beside the results, and a lifted card turns wide with its links in a second column. The lifted card shows the whole photo, not just the square on the tile.
-- Opens full screen once it's added to the Home Screen, and works offline with your own photos (NASA and Zen need an internet connection).
+- Opens full screen once it's added to the Home Screen, and works offline with your own photos (NASA and Zen need an internet connection, and so does a place name the first time it's looked up).
 
 ## Files
 
@@ -40,7 +40,7 @@ A memory match game made from your own photos, NASA's pictures, or calming natur
 |---|---|
 | `index.html` | The page |
 | `styles.css` | Look, layout and flip animations |
-| `app.js` | Game logic, on-device photo storage, and the NASA and Zen pictures (from Nature Frames · Web's `data/catalogue.json`) |
+| `app.js` | Game logic, on-device photo storage, your photos' dates and places (read from their Exif) and place names (from OpenStreetMap), and the NASA and Zen pictures (from Nature Frames · Web's `data/catalogue.json`) |
 | `zen-sound.js` | The calming sounds, made as they play. A copy of Nature Frames · Web's `site/zen-sound.js`: copy it again when that one changes |
 | `manifest.webmanifest` | Home Screen app settings (name, icons, full screen) |
 | `sw.js` | Offline support |
@@ -96,7 +96,8 @@ Then turn on Pages as in step 3.
 Good to know:
 - The Home Screen app keeps its **own** storage, separate from Safari. Pick your photos inside the Home Screen app.
 - Photos stay on each device separately. A phone and an iPad each have their own set.
-- Deleting the Home Screen app or clearing Safari website data removes the saved photos.
+- Deleting the Home Screen app or clearing Safari website data removes the saved photos (and the place names it remembered).
+- To keep your photos' dates and places, pick them from the Files app (see **When and where your own photos were taken** above).
 
 ## Updating the game later
 
@@ -105,3 +106,5 @@ Edit the files and upload or push them again. If you change any file, also bump 
 **If the site doesn't update after a change reaches `main`:** GitHub sometimes skips publishing, for example when a change was pushed by an app rather than by you. Check the **Actions** tab: each publish shows as a "pages build and deployment" run. If none started for the latest change, go to **Settings → Pages**, set Branch to **None** and **Save**, then set it back to **main** and **/ (root)** and **Save**. GitHub publishes the current `main` within a minute or two.
 
 **NASA and Zen pictures** come from Nature Frames · Web's photo list (`https://bearhenson.github.io/nature-frames-web/data/catalogue.json`): its `nasa`, `nasa-unsplash` and `zen-*` categories, each photo's `id`, `title`, `color`, `raw`, `fallback`, `kind`, `source`, `page`, `name`, `profile`, `via`, `about`, `wiki` and `location`, and each category's `title`, `query` and `user` (for the credits cards' heading and "More … photos" link). If that list's format or category names change there, update `app.js` here to match.
+
+**Place names** for your photos come from OpenStreetMap's Nominatim (`nominatim.openstreetmap.org/reverse`), which is free and needs no key. Its rules: at most one request a second, and credit to OpenStreetMap wherever a name is shown. `app.js` keeps to both (requests wait their turn; the card says "Place names © OpenStreetMap") and remembers each answer on the device (`localStorage` key `pm-places`), so a spot is only looked up once. Keep it that way: don't look up places for every photo when they're picked.
