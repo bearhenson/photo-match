@@ -1,6 +1,9 @@
-/* Photo Match — a memory game made from your own photos.
-   Photos are resized on the device and kept in this browser's IndexedDB.
-   Nothing is ever uploaded. */
+/* Photo Match — a memory game made from your own photos, NASA's pictures,
+   or Zen's calming nature photos.
+   Your own photos are resized on the device and kept in this browser's
+   IndexedDB; nothing is ever uploaded. NASA and Zen pictures come from the
+   photo list that Nature Frames · Web publishes (no API keys, no API calls:
+   only the image files are loaded, with credit to each photographer). */
 (() => {
   "use strict";
 
@@ -8,25 +11,56 @@
   const MAX_PHOTOS = 12;
   const PHOTO_SIZE = 640;      // square px stored per photo
   const MISS_DELAY = 1000;     // ms before unmatched cards flip back
+  const IMAGE_TIMEOUT = 15000; // ms to wait for one online picture
+
+  // Nature Frames · Web's photo list, rebuilt every 3 hours.
+  const CATALOGUE_URL = "https://bearhenson.github.io/nature-frames-web/data/catalogue.json";
+  const UTM = "utm_source=nature_frames&utm_medium=referral";
+
+  // Where the pictures come from. "mine" is the photos picked on this device.
+  const SOURCES = {
+    mine: { name: "your photos" },
+    nasa: {
+      name: "NASA pictures",
+      emoji: "🚀",
+      // NASA's own sites, and NASA's account on Unsplash.
+      pick: (slug) => slug === "nasa" || slug === "nasa-unsplash",
+      intro: "Space and Earth from NASA. Every game deals a new set.",
+    },
+    zen: {
+      name: "Zen photos",
+      emoji: "🌿",
+      // Nature Frames' Zen mode: calm lakes, misty forests, ocean shores,
+      // waterfalls, green meadows and mountain valleys.
+      pick: (slug) => slug.startsWith("zen-"),
+      keep: (p) => zenSuits(p.color),
+      intro: "Calm water, greenery and wide views. Every game deals a new set.",
+    },
+  };
 
   const $ = (id) => document.getElementById(id);
   const startScreen = $("start");
   const gameScreen = $("game");
   const filePicker = $("filePicker");
+  const pickLabel = $("pickLabel");
   const thumbs = $("thumbs");
   const photoStatus = $("photoStatus");
   const pickText = $("pickText");
+  const sourceButtons = [...document.querySelectorAll("#source button")];
   const diffButtons = [...document.querySelectorAll("#difficulty button")];
   const playBtn = $("playBtn");
+  const privacy = $("privacy");
   const board = $("board");
   const boardWrap = $("boardWrap");
   const movesEl = $("moves");
   const timeEl = $("time");
+  const creditEl = $("credit");
   const win = $("win");
   const loading = $("loading");
 
   let photoURLs = [];          // object URLs for stored photos
   let pairs = Number(safeGet("pm-pairs")) || 6;
+  let source = SOURCES[safeGet("pm-source")] ? safeGet("pm-source") : "mine";
 
   // ---------- Storage (IndexedDB, on this device only) ----------
   const DB_NAME = "photo-match";
@@ -73,7 +107,7 @@
     try { localStorage.setItem(key, value); } catch { /* private mode etc. */ }
   }
 
-  // ---------- Photo handling ----------
+  // ---------- Your own photos ----------
   function fileToImage(file) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file);
@@ -102,27 +136,241 @@
   function setPhotos(blobs) {
     photoURLs.forEach((u) => URL.revokeObjectURL(u));
     photoURLs = blobs.map((b) => URL.createObjectURL(b));
+    refreshStart();
+  }
+
+  function showThumbs(urls) {
+    const key = urls.join(" ");
+    if (thumbs.dataset.key === key) return; // already showing these
+    thumbs.dataset.key = key;
     thumbs.innerHTML = "";
-    photoURLs.forEach((u, i) => {
+    urls.forEach((u, i) => {
       const img = document.createElement("img");
       img.src = u;
       img.alt = "";
       img.style.animationDelay = i * 30 + "ms";
       thumbs.appendChild(img);
     });
-    refreshStart();
   }
 
-  function refreshStart(message, warn = false) {
-    const n = photoURLs.length;
-    pickText.textContent = n ? "Pick different photos" : "Pick photos";
-    if (message) {
-      photoStatus.textContent = message;
-    } else if (n === 0) {
-      photoStatus.textContent = "Pick 6 to 12 photos to get started.";
-    } else {
-      photoStatus.textContent = `${n} photo${n === 1 ? "" : "s"} ready.`;
+  // ---------- NASA and Zen pictures (from Nature Frames · Web) ----------
+  let cataloguePromise = null;
+  const pools = {};            // source -> checked list of pictures
+  const prepared = {};         // source -> { promise, done, failed } for the next game
+  const recent = new Set();    // ids shown lately, used last
+
+  function isHTTPS(s, host) {
+    try {
+      const u = new URL(s);
+      return u.protocol === "https:" && host.test(u.hostname);
+    } catch { return false; }
+  }
+  const isUnsplash = (s) => isHTTPS(s, /(^|\.)unsplash\.com$/);
+  const isNASA = (s) => isHTTPS(s, /(^|\.)nasa\.gov$/);
+
+  /** Unsplash links get the referral tags Unsplash asks for; NASA's don't. */
+  function withUTM(url) {
+    if (!isUnsplash(url)) return url;
+    return url + (url.includes("?") ? "&" : "?") + UTM;
+  }
+
+  /** False for a photo that isn't calming: very dark, or a loud red or
+   *  magenta (the same rule as Nature Frames' Zen mode). */
+  function zenSuits(hex) {
+    const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
+    if (!m) return true;
+    const [r, g, b] = m.slice(1).map((x) => parseInt(x, 16) / 255);
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    const s = max ? d / max : 0;
+    if (max < 0.12) return false;
+    let hue = 0;
+    if (d) hue = max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    hue *= 60;
+    return !(s > 0.5 && max > 0.3 && (hue < 25 || hue > 290));
+  }
+
+  /** The image files to try for a card, smallest suitable first. */
+  function cardImages(p) {
+    if (p.source === "nasa") {
+      const list = [];
+      if (p.kind === "apod" && p.fallback) list.push(p.fallback);       // APOD's standard size
+      if (p.kind === "library") list.push(p.raw.replace(/~(large|orig)\.jpg$/, "~medium.jpg"));
+      list.push(p.raw);
+      return [...new Set(list)].filter(isNASA);
     }
+    // Unsplash crops a square for us at about card size.
+    const sep = p.raw.includes("?") ? "&" : "?";
+    return [`${p.raw}${sep}w=480&h=480&fit=crop&crop=entropy&q=75&auto=format`];
+  }
+
+  /** Only pictures whose files and links are where they should be. */
+  function checkPhoto(p) {
+    const str = (s) => (typeof s === "string" ? s.trim() : "");
+    if (!p || !str(p.id) || !str(p.raw)) return null;
+    const nasa = p.source === "nasa";
+    const ok = nasa
+      ? [p.raw, p.page, p.profile].every(isNASA)
+      : isHTTPS(p.raw, /^images\.unsplash\.com$/) && [p.page, p.profile].every(isUnsplash);
+    if (!ok) return null;
+    return {
+      id: p.id, source: nasa ? "nasa" : "unsplash", kind: str(p.kind),
+      raw: p.raw, fallback: str(p.fallback), color: p.color,
+      title: str(p.title) || "Untitled", name: str(p.name) || (nasa ? "NASA" : "Unsplash"),
+      page: p.page, profile: p.profile, via: str(p.via) || "NASA",
+    };
+  }
+
+  function getCatalogue() {
+    if (!cataloguePromise) {
+      cataloguePromise = fetch(CATALOGUE_URL, { cache: "no-cache" })
+        .then((r) => { if (!r.ok) throw new Error("photo list " + r.status); return r.json(); })
+        .catch((e) => { cataloguePromise = null; throw e; });
+    }
+    return cataloguePromise;
+  }
+
+  async function getPool(name) {
+    if (pools[name]) return pools[name];
+    const cat = await getCatalogue();
+    const def = SOURCES[name];
+    const seen = new Set();
+    const list = [];
+    for (const [slug, photos] of Object.entries(cat.photos || {})) {
+      if (!def.pick(slug) || !Array.isArray(photos)) continue;
+      for (const raw of photos) {
+        const p = checkPhoto(raw);
+        if (p && !seen.has(p.id) && (!def.keep || def.keep(p))) { seen.add(p.id); list.push(p); }
+      }
+    }
+    if (list.length < MAX_PHOTOS) throw new Error("too few pictures");
+    pools[name] = list;
+    return list;
+  }
+
+  /** Resolves with the first file that loads, or rejects. Tiny images are skipped. */
+  function loadImage(urls) {
+    return urls.reduce((tried, url) => tried.catch(() => new Promise((resolve, reject) => {
+      const img = new Image();
+      const timer = setTimeout(() => { img.src = ""; reject(new Error("slow")); }, IMAGE_TIMEOUT);
+      img.onload = () => {
+        clearTimeout(timer);
+        if (Math.min(img.naturalWidth, img.naturalHeight) < 200) reject(new Error("too small"));
+        else resolve(url);
+      };
+      img.onerror = () => { clearTimeout(timer); reject(new Error("failed")); };
+      img.referrerPolicy = "no-referrer";
+      img.src = url;
+    })), Promise.reject(new Error("start")));
+  }
+
+  /** Twelve pictures for one game, already loaded, so cards flip instantly. */
+  async function loadSet(name) {
+    const pool = await getPool(name);
+    // A random order, with pictures from recent games at the back.
+    const order = shuffle([...pool]).sort((a, b) => recent.has(a.id) - recent.has(b.id));
+    const chosen = [];
+    let next = 0;
+    while (chosen.length < MAX_PHOTOS && next < order.length && next < 60) {
+      const batch = order.slice(next, next + MAX_PHOTOS - chosen.length + 2);
+      next += batch.length;
+      const results = await Promise.allSettled(batch.map((p) => loadImage(cardImages(p))));
+      results.forEach((r, i) => {
+        if (r.status === "fulfilled" && chosen.length < MAX_PHOTOS) chosen.push({ src: r.value, photo: batch[i] });
+      });
+    }
+    if (chosen.length < MAX_PHOTOS) throw new Error("pictures didn't load");
+    chosen.forEach((c) => recent.add(c.photo.id));
+    // Forget the oldest once most of the pictures have been seen.
+    const keep = Math.max(MAX_PHOTOS, pool.length - MAX_PHOTOS * 2);
+    while (recent.size > keep) recent.delete(recent.values().next().value);
+    return chosen;
+  }
+
+  /** Starts getting the next game's pictures for this source, if not already. */
+  function prepare(name) {
+    if (!prepared[name]) {
+      const entry = { done: false, failed: false };
+      entry.promise = loadSet(name);
+      entry.promise.then(() => { entry.done = true; }, () => { entry.failed = true; });
+      entry.promise.catch(() => {}).then(() => {
+        if (prepared[name] === entry && source === name && startScreen.classList.contains("active")) refreshStart();
+      });
+      prepared[name] = entry;
+    }
+    return prepared[name];
+  }
+
+  /** The pictures for a new game. A failed attempt stays, to show the error,
+   *  until the source is tapped again. */
+  async function takeSet(name) {
+    const entry = prepare(name);
+    const set = await entry.promise;
+    if (prepared[name] === entry) delete prepared[name];
+    return set;
+  }
+
+  // ---------- Credits (Unsplash and NASA ask for these) ----------
+  function link(text, href) {
+    const a = document.createElement("a");
+    a.textContent = text;
+    a.href = href;
+    a.target = "_blank";
+    a.rel = "noopener";
+    return a;
+  }
+
+  /** "Title · Photo by Name on Unsplash", or "Title · Image: Name · NASA …". */
+  function creditLine(p) {
+    const frag = document.createDocumentFragment();
+    frag.append(link(p.title, withUTM(p.page)), " · ");
+    if (p.source === "nasa") {
+      frag.append(`Image: ${p.name} · `, link(p.via, p.profile));
+    } else {
+      frag.append("Photo by ", link(p.name, withUTM(p.profile)), " on ", link("Unsplash", withUTM("https://unsplash.com/")));
+    }
+    return frag;
+  }
+
+  function showCredit(p) {
+    creditEl.textContent = "";
+    if (p) creditEl.append(creditLine(p));
+  }
+
+  // ---------- Start screen ----------
+  function refreshStart(message, warn = false) {
+    const mine = source === "mine";
+    sourceButtons.forEach((b) => b.classList.toggle("selected", b.dataset.source === source));
+    pickLabel.hidden = !mine;
+    document.body.dataset.source = source;
+    privacy.textContent = mine
+      ? "🔒 Your photos stay on this device. Nothing is uploaded."
+      : "🌐 Pictures load from Unsplash and NASA, with credit to each photographer. Your own photos stay on this device.";
+
+    let n, status;
+    if (mine) {
+      n = photoURLs.length;
+      showThumbs(photoURLs);
+      pickText.textContent = n ? "Pick different photos" : "Pick photos";
+      status = n === 0 ? "Pick 6 to 12 photos to get started." : `${n} photo${n === 1 ? "" : "s"} ready.`;
+    } else {
+      const entry = prepare(source);
+      const def = SOURCES[source];
+      if (entry.done) {
+        n = MAX_PHOTOS;
+        entry.promise.then((set) => { if (prepared[source] === entry) showThumbs(set.map((c) => c.src)); });
+        status = def.intro;
+      } else if (entry.failed) {
+        n = 0;
+        showThumbs([]);
+        warn = true;
+        status = `Couldn't get the ${def.name}. Check the internet connection, then tap ${def.emoji} again.`;
+      } else {
+        n = 0;
+        showThumbs([]);
+        status = `Getting ${def.name}…`;
+      }
+    }
+    photoStatus.textContent = message || status;
     photoStatus.classList.toggle("warn", warn);
 
     // A level needs as many photos as it has pairs.
@@ -133,6 +381,15 @@
     diffButtons.forEach((b) => b.classList.toggle("selected", Number(b.dataset.pairs) === pairs));
     playBtn.disabled = n < MIN_PHOTOS;
   }
+
+  sourceButtons.forEach((b) =>
+    b.addEventListener("click", () => {
+      source = b.dataset.source;
+      safeSet("pm-source", source);
+      if (prepared[source]?.failed) delete prepared[source]; // try again
+      refreshStart();
+    })
+  );
 
   filePicker.addEventListener("change", async () => {
     let files = [...filePicker.files].filter((f) => f.type.startsWith("image/") || f.type === "");
@@ -149,7 +406,7 @@
       files = files.slice(0, MAX_PHOTOS);
     }
 
-    loading.hidden = false;
+    setLoading("Getting your photos ready…");
     try {
       const results = await Promise.allSettled(files.map(makeSquare));
       const blobs = results.filter((r) => r.status === "fulfilled" && r.value).map((r) => r.value);
@@ -163,7 +420,7 @@
       setPhotos(blobs);
       if (note) refreshStart(note, true);
     } finally {
-      loading.hidden = true;
+      setLoading(null);
     }
   });
 
@@ -175,7 +432,13 @@
     })
   );
 
+  function setLoading(text) {
+    loading.hidden = !text;
+    if (text) $("loadingText").textContent = text;
+  }
+
   // ---------- Game ----------
+  let cards = [];              // this game's pictures: { src, photo? }
   let deck = [];
   let first = null;
   let second = null;
@@ -184,6 +447,8 @@
   let matched = 0;
   let startTime = 0;
   let timerId = null;
+  let gameSource = "mine";
+  let dealing = false;
 
   function shuffle(arr) {
     for (let i = arr.length - 1; i > 0; i--) {
@@ -207,19 +472,47 @@
     timerId = null;
   }
 
-  function newGame() {
+  /** Gets this game's pictures, then deals. NASA and Zen get a new set each game. */
+  async function newGame() {
+    if (dealing) return;
     stopTimer();
     win.hidden = true;
+    if (source === "mine") {
+      gameSource = "mine";
+      // Choose a fresh random set of photos each game when there are spares.
+      cards = shuffle(photoURLs.map((src) => ({ src }))).slice(0, pairs);
+      deal();
+      return;
+    }
+    dealing = true;
+    const name = source;
+    if (!prepared[name]?.done) setLoading(`Getting ${SOURCES[name].name}…`);
+    try {
+      const set = await takeSet(name);
+      gameSource = name;
+      cards = set.slice(0, pairs);
+      deal();
+      prepare(name); // the next game's set, in the background
+    } catch {
+      show(startScreen);
+      refreshStart();
+    } finally {
+      dealing = false;
+      setLoading(null);
+    }
+  }
+
+  function deal() {
     first = second = null;
     lock = false;
     moves = matched = 0;
     startTime = 0;
     movesEl.textContent = "0";
     timeEl.textContent = "0:00";
+    showCredit(null);
+    board.dataset.source = gameSource;
 
-    // Choose a fresh random set of photos each game when there are spares.
-    const chosen = shuffle([...photoURLs.keys()]).slice(0, pairs);
-    deck = shuffle(chosen.flatMap((id) => [id, id]));
+    deck = shuffle(cards.flatMap((_, id) => [id, id]));
 
     board.innerHTML = "";
     deck.forEach((id, i) => {
@@ -229,9 +522,19 @@
       card.dataset.id = id;
       card.setAttribute("aria-label", "Hidden card");
       card.style.animationDelay = i * 25 + "ms";
-      card.innerHTML =
-        '<div class="card-inner"><div class="face back"></div>' +
-        `<div class="face front"><img src="${photoURLs[id]}" alt=""></div></div>`;
+      const inner = document.createElement("div");
+      inner.className = "card-inner";
+      const back = document.createElement("div");
+      back.className = "face back";
+      const front = document.createElement("div");
+      front.className = "face front";
+      const img = document.createElement("img");
+      img.src = cards[id].src;
+      img.alt = cards[id].photo ? cards[id].photo.title : "";
+      img.referrerPolicy = "no-referrer";
+      front.appendChild(img);
+      inner.append(back, front);
+      card.appendChild(inner);
       card.addEventListener("click", () => flip(card));
       board.appendChild(card);
     });
@@ -253,6 +556,7 @@
     if (first.dataset.id === second.dataset.id) {
       first.classList.add("matched");
       second.classList.add("matched");
+      showCredit(cards[Number(first.dataset.id)].photo);
       first = second = null;
       matched++;
       if (navigator.vibrate) navigator.vibrate(30);
@@ -280,7 +584,8 @@
     $("winMoves").textContent = moves;
     $("winTime").textContent = fmt(elapsed);
 
-    const key = "pm-best-" + pairs;
+    // Best scores are kept for each level, and separately for NASA and Zen.
+    const key = "pm-best-" + (gameSource === "mine" ? "" : gameSource + "-") + pairs;
     let best = null;
     try { best = JSON.parse(safeGet(key)); } catch { best = null; }
     let bestText;
@@ -291,6 +596,17 @@
       bestText = `Best: ${best.moves} moves in ${fmt(best.ms)}`;
     }
     $("winBest").textContent = bestText;
+
+    // Credits for every picture in this game.
+    const list = $("winCreditList");
+    list.innerHTML = "";
+    cards.filter((c) => c.photo).forEach((c) => {
+      const li = document.createElement("li");
+      li.append(creditLine(c.photo));
+      list.appendChild(li);
+    });
+    $("winCredits").hidden = !list.children.length;
+    $("winCredits").open = false;
 
     setTimeout(() => {
       win.hidden = false;
@@ -346,7 +662,7 @@
   });
   $("restartBtn").addEventListener("click", newGame);
   $("againBtn").addEventListener("click", newGame);
-  const goHome = () => { stopTimer(); win.hidden = true; show(startScreen); };
+  const goHome = () => { stopTimer(); win.hidden = true; show(startScreen); refreshStart(); };
   $("homeBtn").addEventListener("click", goHome);
   $("winHomeBtn").addEventListener("click", goHome);
 

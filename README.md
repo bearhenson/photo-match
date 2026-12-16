@@ -1,10 +1,16 @@
 # Photo Match
 
-A memory match game made from your own photos. Plain HTML, CSS and JavaScript, with no build step.
+A memory match game made from your own photos, NASA's pictures, or calming nature photos. Plain HTML, CSS and JavaScript, with no build step.
 
-- Pick 6–12 photos from your device. They're cropped to squares, shrunk and saved **only in this browser on this device** (IndexedDB). Nothing is uploaded.
+- **Three kinds of photos** (the Photos choice on the start screen):
+  - **🖼️ Mine**: pick 6–12 photos from your device. They're cropped to squares, shrunk and saved **only in this browser on this device** (IndexedDB). Nothing is uploaded.
+  - **🚀 NASA**: space and Earth pictures from NASA's own sites (the Astronomy Picture of the Day, the NASA Image Library and the EPIC camera's whole-Earth photos) and NASA's account on Unsplash.
+  - **🌿 Zen**: the calming photos from Nature Frames' Zen mode: calm lakes, misty forests, ocean shores, waterfalls, green meadows and mountain valleys. Very dark or loud red photos are left out, as in Zen mode.
+- NASA and Zen pictures come from the photo list that [Nature Frames · Web](https://github.com/bearhenson/nature-frames-web) publishes and refreshes every 3 hours. Photo Match only reads that list and loads the pictures: no keys and no Unsplash API requests. **Every game deals a new set**, and pictures from recent games come up last. A game's pictures load before it starts, so cards flip instantly; any that won't load are swapped for others. These need an internet connection.
+- **Credit for every picture**, as Unsplash and NASA ask: when you match a pair, its title and photographer (with links) show under the board, and the win screen lists **Photo credits** for the whole game. Unsplash links carry Nature Frames' referral tags.
+- NASA games have 🚀 card backs and Zen games 🌿 ones, in calmer colours.
 - Easy (6 pairs), Medium (8), Hard (12). If you saved more photos than a level needs, each game uses a random set.
-- Shows a move counter, a timer and your best score for each level.
+- Shows a move counter, a timer and your best score for each level (kept separately for your photos, NASA and Zen).
 - Works offline and opens full screen once it's added to the Home Screen.
 
 ## Files
@@ -13,7 +19,7 @@ A memory match game made from your own photos. Plain HTML, CSS and JavaScript, w
 |---|---|
 | `index.html` | The page |
 | `styles.css` | Look, layout and flip animations |
-| `app.js` | Game logic and on-device photo storage |
+| `app.js` | Game logic, on-device photo storage, and the NASA and Zen pictures (from Nature Frames · Web's `data/catalogue.json`) |
 | `manifest.webmanifest` | Home Screen app settings (name, icons, full screen) |
 | `sw.js` | Offline support |
 | `icons/` | App icons, including `apple-touch-icon.png` for iPhone and iPad |
@@ -72,4 +78,4 @@ Good to know:
 
 ## Updating the game later
 
-Edit the files and upload or push them again. If you change any file, also bump the version in `sw.js` (`photo-match-v1` → `photo-match-v2`). The Home Screen app picks up the new version the next time it's opened (sometimes it takes two launches).
+Edit the files and upload or push them again. If you change any file, also bump the version in `sw.js` (for example `photo-match-v2` → `photo-match-v3`). The Home Screen app picks up the new version the next time it's opened (sometimes it takes two launches).

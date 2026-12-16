@@ -34,6 +34,7 @@ body {
 }
 
 button { font-family: inherit; color: inherit; }
+[hidden] { display: none !important; }
 
 /* ---------- Screens ---------- */
 .screen {
@@ -179,6 +180,8 @@ button { font-family: inherit; color: inherit; }
 }
 .seg button:disabled { opacity: 0.35; cursor: default; }
 
+.source { margin-top: 0; }
+
 .privacy {
   font-size: 0.88rem;
   color: var(--ink-soft);
@@ -246,6 +249,21 @@ button { font-family: inherit; color: inherit; }
   gap: var(--gap, 10px);
 }
 
+/* Credit for the last matched NASA or Zen picture */
+.credit {
+  margin: 0 auto;
+  padding: 0 16px 10px;
+  max-width: 100%;
+  min-height: 1.4em;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.credit a, .credits a { color: inherit; }
+
 /* ---------- Cards ---------- */
 .card {
   width: var(--card, 100px);
@@ -292,6 +310,19 @@ button { font-family: inherit; color: inherit; }
   color: #FF8E9E;
   text-shadow: 0 2px 0 rgba(255,255,255,0.7);
 }
+.board[data-source="nasa"] .face.back::after { content: "🚀"; text-shadow: none; }
+.board[data-source="zen"] .face.back::after { content: "🌿"; text-shadow: none; }
+.board[data-source="zen"] .face.back {
+  background:
+    radial-gradient(circle, rgba(255,255,255,0.55) 14%, transparent 16%) 0 0 / 22% 22%,
+    linear-gradient(145deg, #A8E6D6, var(--mint));
+}
+.board[data-source="nasa"] .face.back {
+  background:
+    radial-gradient(circle, rgba(255,255,255,0.45) 8%, transparent 10%) 0 0 / 22% 22%,
+    linear-gradient(145deg, #6F7BD9, #3E3F8F);
+}
+
 .face.front {
   transform: rotateY(180deg);
   background: var(--white);
@@ -305,7 +336,20 @@ button { font-family: inherit; color: inherit; }
   display: block;
   pointer-events: none;
 }
-.card.matched .face.front {
+.card.matched .board[data-source="nasa"] .face.back::after { content: "🚀"; text-shadow: none; }
+.board[data-source="zen"] .face.back::after { content: "🌿"; text-shadow: none; }
+.board[data-source="zen"] .face.back {
+  background:
+    radial-gradient(circle, rgba(255,255,255,0.55) 14%, transparent 16%) 0 0 / 22% 22%,
+    linear-gradient(145deg, #A8E6D6, var(--mint));
+}
+.board[data-source="nasa"] .face.back {
+  background:
+    radial-gradient(circle, rgba(255,255,255,0.45) 8%, transparent 10%) 0 0 / 22% 22%,
+    linear-gradient(145deg, #6F7BD9, #3E3F8F);
+}
+
+.face.front {
   border-color: var(--mint);
   box-shadow: 0 5px 0 #5DBAA5, 0 0 0 4px rgba(127, 214, 194, 0.35), 0 8px 18px rgba(80, 170, 150, 0.3);
 }
@@ -370,6 +414,22 @@ button { font-family: inherit; color: inherit; }
   padding: 10px;
 }
 .win-stats .value { font-size: 2rem; }
+.credits {
+  text-align: left;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  margin: 4px 0 2px;
+}
+.credits summary { text-align: center; cursor: pointer; font-weight: 600; }
+.credits ul {
+  max-height: 30vh;
+  overflow-y: auto;
+  margin: 8px 0 0;
+  padding-left: 18px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.credits li { margin-bottom: 4px; }
 .best { min-height: 1.2em; color: var(--ink-soft); font-weight: 600; margin: 12px 0 6px; }
 
 @keyframes bounceIn {
