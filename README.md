@@ -11,7 +11,7 @@ A memory match game made from your own photos, NASA's pictures, or calming natur
 - NASA games have 🚀 card backs and Zen games 🌿 ones, in calmer colours.
 - Easy (6 pairs), Medium (8), Hard (12). If you saved more photos than a level needs, each game uses a random set.
 - Shows a move counter, a timer and your best score for each level (kept separately for your photos, NASA and Zen).
-- Works offline and opens full screen once it's added to the Home Screen.
+- Opens full screen once it's added to the Home Screen, and works offline with your own photos (NASA and Zen need an internet connection).
 
 ## Files
 
@@ -79,3 +79,7 @@ Good to know:
 ## Updating the game later
 
 Edit the files and upload or push them again. If you change any file, also bump the version in `sw.js` (for example `photo-match-v2` → `photo-match-v3`). The Home Screen app picks up the new version the next time it's opened (sometimes it takes two launches).
+
+**If the site doesn't update after a change reaches `main`:** GitHub sometimes skips publishing, for example when a change was pushed by an app rather than by you. Check the **Actions** tab: each publish shows as a "pages build and deployment" run. If none started for the latest change, go to **Settings → Pages**, set Branch to **None** and **Save**, then set it back to **main** and **/ (root)** and **Save**. GitHub publishes the current `main` within a minute or two.
+
+**NASA and Zen pictures** come from Nature Frames · Web's photo list (`https://bearhenson.github.io/nature-frames-web/data/catalogue.json`): its `nasa`, `nasa-unsplash` and `zen-*` categories. If that list's format or category names change there, update `app.js` here to match.
