@@ -17,14 +17,16 @@ A memory match game made from your own photos, NASA's pictures, or calming natur
   - 📍 **See where it was taken**, a map link (Apple Maps on iPhone, iPad and Mac, Google Maps elsewhere) with the coordinates. Nothing is sent anywhere unless you tap it.
   - **Taken the same day**: your other photos in the game from that day, as little pictures; tap one to switch to it.
 
-  This comes from the details your camera stores in the photo (Exif), read on your device when you pick the photos and saved with them. The start screen says how many have dates and places. Photos picked before this feature need picking again; if your phone left the place out (some share sheets do), the card says so.
+  This comes from the details your camera stores in the photo (Exif), read on your device when you pick the photos and saved with them. If the photo has no date, the file's own date is used, and the card says so. The start screen says how many have dates and places. Your photos always flip over: when a photo has no details, its back explains why and how to get them. Photos picked before this feature need picking again.
+
+  **On iPhone and iPad**, photos chosen from the Photo Library often arrive without their date and place (iOS removes them for privacy). To keep them, save the photos to the Files app first (in Photos: Share → Save to Files), then pick them with **Choose File** / **Browse**.
 - **After the game, flip the tiles to see who took them.** On the win screen, tap **🔍 See who took them**, then tap any photo: it lifts off the board, grows, and flips over to show its credits, in the style of Nature Frames' own:
   - what it is (🚀 NASA, 🚀 NASA on Unsplash, or 🌿 Zen · Calm lake and so on), the title, and "Photo by *Name* on *Unsplash*" (or NASA's "Image: … · *source*"), with links
   - for NASA pictures, a sentence on what it shows
   - 📍 where it was taken, linked to Google Maps, when the photographer said
   - link buttons: **This photo & related images**, **More by** the photographer and **More calm lake photos** (or **This image at NASA**, **More from** that NASA source and **Learn more on Wikipedia**)
 
-  Tap the card to flip between the photo and its credits; tap ✕, outside the card, or press Esc to put it back. Links open in a new tab, and Unsplash links carry Nature Frames' referral tags. With your own photos, the button reads **🔍 When and where?** (or **🔍 Take a closer look** when they have no details).
+  Tap the card to flip between the photo and its credits; tap ✕, outside the card, or press Esc to put it back. Links open in a new tab, and Unsplash links carry Nature Frames' referral tags. With your own photos, the button reads **🔍 When and where?**.
 - **Calming sounds, with any kind of photos** (Sound, on the start screen): **🌊 Ocean waves**, **🌧️ Gentle rain**, **🐦 Birdsong**, **🎐 Soft tones** or **🎧 Lo-fi beats**, the same sounds as Nature Frames' Zen mode, with a volume slider. They're made in the browser as they play, so nothing is downloaded. The 🔊 button in the game bar mutes and unmutes. The sound pauses while the app is in the background and is remembered for next time; after opening the app, it starts with your first tap. On iPhone and iPad, the ring/silent switch mutes web sound: turn it to ring to hear it.
 - NASA games have 🚀 card backs and Zen games 🌿 ones, in calmer colours.
 - Easy (6 pairs), Medium (8), Hard (12). If you saved more photos than a level needs, each game uses a random set.

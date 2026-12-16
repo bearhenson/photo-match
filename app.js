@@ -205,6 +205,18 @@
     return null;
   }
 
+  /**
+   * If the photo itself doesn't say when it was taken, the file's own date can
+   * (photos from the Files app keep it). A date from the last hour is just when
+   * the photo was handed over, so it's left out.
+   */
+  function withFileDate(info, file) {
+    if (info?.taken || !file.lastModified || file.lastModified > Date.now() - 3600e3) return info;
+    const d = new Date(file.lastModified);
+    const p = (x) => String(x).padStart(2, "0");
+    return { ...info, fileDate: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}` };
+  }
+
   function parseExif(dv) {
     try {
       const le = dv.getUint16(0) === 0x4949; // "II": little-endian; "MM": big-endian
@@ -297,7 +309,9 @@
       : `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
   }
 
-  const hasDetails = (info) => !!(info && (info.taken || info.lat != null));
+  const hasDetails = (info) => !!(info && (info.taken || info.fileDate || info.lat != null));
+  /** The day a photo was taken (or, failing that, its file's date). */
+  const photoDay = (info) => (info?.taken || info?.fileDate)?.slice(0, 10);
 
   let thumbItems = [];         // what each thumbnail shows: { src, photo? }
 
@@ -326,7 +340,7 @@
       button.className = "thumb";
       button.dataset.i = have + i;
       button.setAttribute("aria-label", c.photo ? `${c.photo.title}: see who took it`
-        : hasDetails(c.mine) ? "See when and where this photo was taken" : "A closer look at this photo");
+        : "See when and where this photo was taken");
       button.style.animationDelay = (growing ? 0 : i * 30) + "ms";
       const img = document.createElement("img");
       img.src = c.src;
@@ -584,10 +598,10 @@
       status = n === 0 ? "Pick 6 to 12 photos to get started." : `${n} photo${n === 1 ? "" : "s"} ready`;
       if (n) {
         // Say how many told us when and where, so it's clear what to expect.
-        const dated = myPhotos.filter((p) => p.info?.taken).length;
+        const dated = myPhotos.filter((p) => photoDay(p.info)).length;
         const placed = myPhotos.filter((p) => p.info?.lat != null).length;
         if (myPhotos.every((p) => p.info === undefined)) status += ". Pick them again to see when and where they were taken.";
-        else if (!dated && !placed) status += ". They don't say when or where they were taken.";
+        else if (!dated && !placed) status += ". They don't say when or where they were taken: tap one to see why.";
         else status += ` · ${dated ? `${dated} with dates` : "no dates"} · ${placed ? `${placed} with places` : "no places"}`;
       }
     } else {
@@ -650,7 +664,7 @@
     try {
       // Each photo's date and place are read before it's shrunk.
       const results = await Promise.allSettled(files.map(async (f) => {
-        const [blob, info] = await Promise.all([makeSquare(f), readPhotoInfo(f).catch(() => null)]);
+        const [blob, info] = await Promise.all([makeSquare(f), readPhotoInfo(f).catch(() => null).then((info) => withFileDate(info, f))]);
         return blob && { blob, info };
       }));
       const items = results.filter((r) => r.status === "fulfilled" && r.value).map((r) => r.value);
@@ -899,7 +913,7 @@
 
     // After the game, the tiles can be flipped for their credits.
     $("reviewBtn").textContent = gameSource !== "mine" ? "🔍 See who took them"
-      : cards.some((c) => hasDetails(c.mine)) ? "🔍 When and where?" : "🔍 Take a closer look";
+      : "🔍 When and where?";
 
     setTimeout(() => {
       win.hidden = false;
@@ -1045,9 +1059,7 @@
   }
 
   function ownPhotoHint() {
-    return myPhotos.some((p) => hasDetails(p.info))
-      ? "👆 Tap a photo to see when and where it was taken"
-      : "👆 Tap a photo for a closer look";
+    return "👆 Tap a photo to see when and where it was taken";
   }
 
   /** The back of one of your own photos: when, where, and others from that day. */
@@ -1062,10 +1074,25 @@
     };
     const info = c.mine;
     add("div", "kicker", "🖼️ Your photo");
-    if (info.taken) {
-      const when = takenDate(info.taken);
+    const saved = myPhotos.find((p) => p.src === c.src);
+    if (!hasDetails(info)) {
+      // Nothing to show: say why, and how to get the details.
+      add("h3", "", "When and where?");
+      if (saved && saved.info === undefined) {
+        add("p", "about", "This photo was saved before Photo Match could read dates and places. Tap 🖼️ Pick different photos and choose your photos again to see them.");
+      } else {
+        add("p", "about", "This photo didn't come with a date or place, so there's nothing to show.");
+        add("p", "about", "On iPhone and iPad, photos chosen from the Photo Library often arrive without them. To keep them: in Photos, share the photos and choose Save to Files, then here tap 🖼️ Pick different photos, Choose File (or Browse), and pick them from Files. Photos taken with Location Services off for the Camera won't have a place.");
+      }
+      add("button", "flip-hint", "↺ Tap to see the photo").type = "button";
+      return;
+    }
+    const stamp = info.taken || info.fileDate;
+    if (stamp) {
+      const when = takenDate(stamp);
       add("h3", "", when.toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" }));
       add("p", "byline", [when.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }), howLongAgo(when)].filter(Boolean).join(" · "));
+      if (!info.taken) add("p", "about", "The file's date: the photo itself doesn't say when it was taken.");
     } else {
       add("h3", "", "Your photo");
       add("p", "about", "It doesn't say when it was taken.");
@@ -1079,13 +1106,13 @@
       const ns = `${Math.abs(info.lat).toFixed(3)}° ${info.lat >= 0 ? "N" : "S"}`;
       const ew = `${Math.abs(info.lng).toFixed(3)}° ${info.lng >= 0 ? "E" : "W"}`;
       add("p", "about", `${ns}, ${ew}`);
-    } else if (info.taken) {
+    } else {
       add("p", "about", "It doesn't say where (phones often leave that out).");
     }
 
     // Taken the same day: your other photos from that day, to tap through.
-    const day = info.taken?.slice(0, 10);
-    const same = day ? myPhotos.filter((p) => p.src !== c.src && p.info?.taken?.slice(0, 10) === day) : [];
+    const day = photoDay(info);
+    const same = day ? myPhotos.filter((p) => p.src !== c.src && photoDay(p.info) === day) : [];
     if (same.length) {
       add("h4", "same-day-title", `Taken the same day (${same.length} more)`);
       const row = add("div", "same-day");
@@ -1124,7 +1151,7 @@
       pre.onload = () => { if (spotShowing === c) img.src = bg.src = bigger; };
       pre.src = bigger;
     }
-    const details = !!c.photo || hasDetails(c.mine);
+    const details = !!(c.photo || c.mine);
     spotCard.classList.toggle("has-info", details);
     if (c.photo) renderInfo(c.photo);
     else if (details) renderMine(c);
