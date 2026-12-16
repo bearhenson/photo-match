@@ -97,6 +97,18 @@ button { font-family: inherit; color: inherit; }
   min-height: 1.3em;
   color: var(--ink-soft);
 }
+/* A picture still on its way */
+.thumbs .wait {
+  aspect-ratio: 1;
+  border-radius: 10px;
+  background: linear-gradient(100deg, rgba(170,150,245,0.18) 30%, rgba(255,255,255,0.85) 50%, rgba(170,150,245,0.18) 70%) 0 0 / 300% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+@keyframes shimmer {
+  from { background-position: 100% 0; }
+  to   { background-position: 0 0; }
+}
+
 .status.warn { color: var(--coral-dark); font-weight: 600; }
 
 .btn {
@@ -463,6 +475,24 @@ button { font-family: inherit; color: inherit; }
   border-top-color: var(--white);
   animation: spin 0.9s linear infinite;
 }
+.loading > p { text-align: center; max-width: 340px; margin: 18px 0 0; text-shadow: 0 1px 6px rgba(74, 53, 82, 0.4); }
+.progress { width: min(300px, 80vw); text-align: center; }
+.progress .bar {
+  height: 12px;
+  margin-top: 16px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.35);
+  overflow: hidden;
+}
+.progress .bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--mint), var(--lavender), var(--coral));
+  transition: width 0.35s ease;
+}
+.progress p { margin: 8px 0 0; font-size: 0.95rem; font-weight: 600; opacity: 0.9; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 @media (prefers-reduced-motion: reduce) {

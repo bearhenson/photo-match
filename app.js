@@ -38,6 +38,43 @@
     },
   };
 
+  // Cheerful notes while pictures load, so it's clear the game is busy
+  // fetching them from NASA and Unsplash. The first names where they come from;
+  // the rest take turns every few seconds.
+  const MESSAGES = {
+    nasa: {
+      first: "🚀 Calling NASA and Unsplash for space pictures…",
+      list: [
+        "🛰️ Waving at the space station…",
+        "🔭 Pointing NASA's telescopes your way…",
+        "🌌 Gathering a galaxy or two…",
+        "🪐 Picking up pictures from around Saturn…",
+        "🌍 Snapping Earth from a million miles away…",
+        "👩‍🚀 Asking the astronauts to say cheese…",
+        "📷 Borrowing NASA's best shots from Unsplash…",
+        "✨ Polishing the stars…",
+      ],
+      done: "🎉 Liftoff! 12 space pictures are ready.",
+    },
+    zen: {
+      first: "🌿 Asking Unsplash for calming nature photos…",
+      list: [
+        "🏞️ Finding the calmest lake…",
+        "🌲 Wandering through a misty forest…",
+        "🌊 Waiting for the perfect wave…",
+        "💧 Following the waterfall downstream…",
+        "🌼 Strolling through a green meadow…",
+        "⛰️ Hiking up for the valley view…",
+        "📷 Thanking the photographers on Unsplash…",
+        "😌 Breathing in… and breathing out…",
+      ],
+      done: "🎉 Ahh, 12 calming photos are ready.",
+    },
+  };
+  const SLOW_MESSAGE = "🐢 The internet's taking its time. Hang tight, still working on it!";
+  const MESSAGE_EVERY = 2600; // ms between messages
+  const SLOW_AFTER = 12000;   // ms before the "hang tight" note joins in
+
   const $ = (id) => document.getElementById(id);
   const startScreen = $("start");
   const gameScreen = $("game");
@@ -139,18 +176,30 @@
     refreshStart();
   }
 
-  function showThumbs(urls) {
-    const key = urls.join(" ");
+  /** Thumbnails of the photos, then `waiting` shimmering squares for
+   *  pictures still on their way. New ones pop in without redrawing the rest. */
+  function showThumbs(urls, waiting = 0) {
+    const key = urls.join(" ") + "+" + waiting;
     if (thumbs.dataset.key === key) return; // already showing these
+    const growing = thumbs.dataset.urls && urls.join(" ").startsWith(thumbs.dataset.urls);
     thumbs.dataset.key = key;
-    thumbs.innerHTML = "";
-    urls.forEach((u, i) => {
+    thumbs.dataset.urls = urls.join(" ");
+    const have = growing ? thumbs.querySelectorAll("img").length : 0;
+    if (!growing) thumbs.innerHTML = "";
+    thumbs.querySelectorAll(".wait").forEach((w) => w.remove());
+    urls.slice(have).forEach((u, i) => {
       const img = document.createElement("img");
       img.src = u;
       img.alt = "";
-      img.style.animationDelay = i * 30 + "ms";
+      img.style.animationDelay = (growing ? 0 : i * 30) + "ms";
       thumbs.appendChild(img);
     });
+    for (let i = 0; i < waiting; i++) {
+      const w = document.createElement("span");
+      w.className = "wait";
+      w.style.animationDelay = i * 90 + "ms";
+      thumbs.appendChild(w);
+    }
   }
 
   // ---------- NASA and Zen pictures (from Nature Frames · Web) ----------
@@ -264,7 +313,7 @@
   }
 
   /** Twelve pictures for one game, already loaded, so cards flip instantly. */
-  async function loadSet(name) {
+  async function loadSet(name, onPicture = () => {}) {
     const pool = await getPool(name);
     // A random order, with pictures from recent games at the back.
     const order = shuffle([...pool]).sort((a, b) => recent.has(a.id) - recent.has(b.id));
@@ -273,9 +322,15 @@
     while (chosen.length < MAX_PHOTOS && next < order.length && next < 60) {
       const batch = order.slice(next, next + MAX_PHOTOS - chosen.length + 2);
       next += batch.length;
-      const results = await Promise.allSettled(batch.map((p) => loadImage(cardImages(p))));
-      results.forEach((r, i) => {
-        if (r.status === "fulfilled" && chosen.length < MAX_PHOTOS) chosen.push({ src: r.value, photo: batch[i] });
+      // Each picture joins the set as soon as it arrives, and the set is done
+      // as soon as it has twelve (spares still on their way are ignored).
+      await new Promise((resolve) => {
+        let left = batch.length;
+        batch.forEach((p) => loadImage(cardImages(p))
+          .then((src) => {
+            if (chosen.length < MAX_PHOTOS) { chosen.push({ src, photo: p }); onPicture(chosen); }
+          }, () => {})
+          .then(() => { left--; if (!left || chosen.length >= MAX_PHOTOS) resolve(); }));
       });
     }
     if (chosen.length < MAX_PHOTOS) throw new Error("pictures didn't load");
@@ -289,13 +344,15 @@
   /** Starts getting the next game's pictures for this source, if not already. */
   function prepare(name) {
     if (!prepared[name]) {
-      const entry = { done: false, failed: false };
-      entry.promise = loadSet(name);
-      entry.promise.then(() => { entry.done = true; }, () => { entry.failed = true; });
+      const entry = { name, done: false, failed: false, loaded: [], started: Date.now(), justDone: false };
+      prepared[name] = entry;
+      entry.promise = loadSet(name, (chosen) => { entry.loaded = chosen.map((c) => c.src); showProgress(); });
+      entry.promise.then(() => { entry.done = entry.justDone = true; }, () => { entry.failed = true; });
       entry.promise.catch(() => {}).then(() => {
         if (prepared[name] === entry && source === name && startScreen.classList.contains("active")) refreshStart();
+        showProgress();
       });
-      prepared[name] = entry;
+      showProgress();
     }
     return prepared[name];
   }
@@ -358,7 +415,9 @@
       if (entry.done) {
         n = MAX_PHOTOS;
         entry.promise.then((set) => { if (prepared[source] === entry) showThumbs(set.map((c) => c.src)); });
-        status = def.intro;
+        // A little cheer the first time a set is shown, then the usual line.
+        status = entry.justDone ? `${MESSAGES[source].done} ${def.intro}` : def.intro;
+        entry.justDone = false;
       } else if (entry.failed) {
         n = 0;
         showThumbs([]);
@@ -366,8 +425,8 @@
         status = `Couldn't get the ${def.name}. Check the internet connection, then tap ${def.emoji} again.`;
       } else {
         n = 0;
-        showThumbs([]);
-        status = `Getting ${def.name}…`;
+        showThumbs(entry.loaded, MAX_PHOTOS - entry.loaded.length);
+        status = loadingLine(entry);
       }
     }
     photoStatus.textContent = message || status;
@@ -432,9 +491,51 @@
     })
   );
 
-  function setLoading(text) {
+  let overlayFor = null;        // the source the loading overlay is waiting on
+
+  function setLoading(text, name = null) {
     loading.hidden = !text;
+    overlayFor = text ? name : null;
+    $("loadingProgress").hidden = !name;
     if (text) $("loadingText").textContent = text;
+    showProgress();
+  }
+
+  /** Today's cheerful line for a set that's on its way. */
+  function loadingMessage(entry) {
+    const m = MESSAGES[entry.name];
+    const t = Date.now() - entry.started;
+    if (t < MESSAGE_EVERY) return m.first;
+    const turn = Math.floor(t / MESSAGE_EVERY) - 1;
+    if (t > SLOW_AFTER && turn % 2 === 0) return SLOW_MESSAGE; // every other turn once slow
+    return m.list[turn % m.list.length];
+  }
+  function loadingLine(entry) {
+    const n = entry.loaded.length;
+    return n ? `${loadingMessage(entry)} ${n} of ${MAX_PHOTOS} ready.` : loadingMessage(entry);
+  }
+
+  // Updates the start screen and the loading overlay while pictures load, and
+  // moves the messages along every few seconds.
+  let ticker = null;
+  function showProgress() {
+    const busy = Object.values(prepared).filter((e) => !e.done && !e.failed);
+    const onStart = startScreen.classList.contains("active");
+    const startEntry = source !== "mine" && prepared[source];
+    if (onStart && startEntry && !startEntry.done && !startEntry.failed) {
+      photoStatus.textContent = loadingLine(startEntry);
+      showThumbs(startEntry.loaded, MAX_PHOTOS - startEntry.loaded.length);
+    }
+    const overlayEntry = overlayFor && prepared[overlayFor];
+    if (overlayEntry && !loading.hidden) {
+      const n = overlayEntry.done ? MAX_PHOTOS : overlayEntry.loaded.length;
+      $("loadingText").textContent = overlayEntry.done ? MESSAGES[overlayFor].done : loadingMessage(overlayEntry);
+      $("loadingCount").textContent = `${n} of ${MAX_PHOTOS} pictures ready`;
+      $("loadingBar").style.width = (n / MAX_PHOTOS) * 100 + "%";
+    }
+    const wanted = busy.length > 0;
+    if (wanted && !ticker) ticker = setInterval(showProgress, 500);
+    if (!wanted && ticker) { clearInterval(ticker); ticker = null; }
   }
 
   // ---------- Game ----------
@@ -486,7 +587,7 @@
     }
     dealing = true;
     const name = source;
-    if (!prepared[name]?.done) setLoading(`Getting ${SOURCES[name].name}…`);
+    if (!prepared[name]?.done) setLoading(MESSAGES[name].first, name);
     try {
       const set = await takeSet(name);
       gameSource = name;
