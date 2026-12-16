@@ -2,7 +2,7 @@
 // Online, every file comes fresh from the site (so an update shows up straight
 // away, and old and new files are never mixed); a copy is kept, and used when
 // there's no connection or the network is very slow.
-const CACHE = "photo-match-v12";
+const CACHE = "photo-match-v13";
 const FILES = [
   "./",
   "index.html",

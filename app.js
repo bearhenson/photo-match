@@ -1324,6 +1324,10 @@
     audioReady ??= (async () => {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC || !("audioWorklet" in AC.prototype)) return null;
+      // On iPhone and iPad, web sound counts as "ambient" by default, so the
+      // ring/silent switch mutes it. "playback" lets the chosen sound play
+      // like music does. Only Safari has this; elsewhere it's skipped.
+      try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
       const ctx = new AC();
       await ctx.audioWorklet.addModule("zen-sound.js");
       const node = new AudioWorkletNode(ctx, "zen-sound", { numberOfInputs: 0, outputChannelCount: [2] });
@@ -1380,7 +1384,11 @@
   // The first tap or key after opening lets a chosen sound start.
   for (const type of ["pointerdown", "keydown", "touchend"]) {
     addEventListener(type, () => {
-      if (soundWanted() && (!audio || audio.ctx.state !== "running")) updateSound();
+      if (!soundWanted() || (audio && audio.ctx.state === "running")) return;
+      // Safari only lets sound start from inside the tap itself, so wake the
+      // engine right here, before anything waits.
+      if (audio) audio.ctx.resume().catch(() => {});
+      updateSound();
     }, true);
   }
 
