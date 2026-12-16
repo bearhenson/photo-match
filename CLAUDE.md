@@ -9,3 +9,15 @@ Notion is the master copy of every Markdown file in this project: README, CLAUDE
 - **Changed Markdown file:** update its Notion page before you commit, then commit the file with the work. Never commit a doc change that isn't in Notion.
 - If Notion can't be reached, tell Scott and leave the doc uncommitted until it's in Notion.
 - On Scott's Mac, `~/Projects/.notion-sync/SYNC.md` has the steps and a helper that does them. In a cloud session, use the Notion connector.
+
+## Hosting
+**This project:** Tier 0: GitHub Pages from `main` of the public repo, installable to the Home Screen.
+
+Scott's hosting strategy applies (Notion: Project Docs › Notion Claude Projects › `docs/HOSTING.md`). When this project needs something its host can't do, pick the lowest tier that works:
+1. Everything happens in the browser: GitHub Pages (Tier 0).
+2. API data that needs a key: fetch it ahead of time with a scheduled GitHub Action (Tier 1).
+3. A key, shared data or live play at the moment someone uses it: add a Cloudflare Worker (Tier 2).
+4. Accounts, payments or a business: plan it with Scott first (Tier 3).
+5. A desktop app: an installable web app first; otherwise Swift (Mac) or Tauri (Mac and Windows), shipped on GitHub Releases and signed before it goes beyond Scott.
+
+Keep the "This project" line current when the host changes.
