@@ -68,6 +68,10 @@
       <div id="board" class="board"></div>
     </div>
     <p id="credit" class="credit" aria-live="polite"></p>
+    <div id="reviewBar" class="review-bar" hidden>
+      <span id="reviewHint">👆 Tap a photo to flip it and see who took it</span>
+      <button type="button" id="reviewAgain" class="btn btn-primary btn-small">Play again</button>
+    </div>
   </section>
 
   <!-- WIN OVERLAY -->
@@ -81,13 +85,21 @@
         <div><span class="label">Time</span><span id="winTime" class="value">0:00</span></div>
       </div>
       <p id="winBest" class="best"></p>
-      <details id="winCredits" class="credits" hidden>
-        <summary>Photo credits</summary>
-        <ul id="winCreditList"></ul>
-      </details>
       <button type="button" id="againBtn" class="btn btn-primary">Play again</button>
+      <button type="button" id="reviewBtn" class="btn btn-secondary btn-review">🔍 See who took them</button>
       <button type="button" id="winHomeBtn" class="btn btn-link">Change photos or difficulty</button>
     </div>
+  </div>
+
+  <!-- A tile lifted out of the board after the game: the photo, and its credits on the back -->
+  <div id="spot" class="spot" hidden>
+    <div id="spotCard" class="spot-card" role="dialog" aria-label="Photo and credits">
+      <div class="spot-inner">
+        <div class="spot-face spot-photo"><img id="spotImg" alt=""></div>
+        <div class="spot-face spot-info" id="spotInfo"></div>
+      </div>
+    </div>
+    <button type="button" id="spotClose" class="icon-btn spot-close" aria-label="Put it back">✕</button>
   </div>
 
   <div id="loading" class="overlay loading" hidden>

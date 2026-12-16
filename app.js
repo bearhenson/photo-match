@@ -253,7 +253,7 @@
   }
 
   /** Only pictures whose files and links are where they should be. */
-  function checkPhoto(p) {
+  function checkPhoto(p, cat) {
     const str = (s) => (typeof s === "string" ? s.trim() : "");
     if (!p || !str(p.id) || !str(p.raw)) return null;
     const nasa = p.source === "nasa";
@@ -266,7 +266,15 @@
       raw: p.raw, fallback: str(p.fallback), color: p.color,
       title: str(p.title) || "Untitled", name: str(p.name) || (nasa ? "NASA" : "Unsplash"),
       page: p.page, profile: p.profile, via: str(p.via) || "NASA",
+      about: nasa ? str(p.about) : "", wiki: nasa ? str(p.wiki) : "",
+      location: checkLocation(p.location), cat,
     };
+  }
+
+  function checkLocation(l) {
+    if (!l || typeof l.name !== "string" || !l.name.trim()) return null;
+    const coords = typeof l.lat === "number" && typeof l.lng === "number";
+    return coords ? { name: l.name.trim(), lat: l.lat, lng: l.lng } : { name: l.name.trim() };
   }
 
   function getCatalogue() {
@@ -284,10 +292,12 @@
     const def = SOURCES[name];
     const seen = new Set();
     const list = [];
+    const categories = Array.isArray(cat.categories) ? cat.categories : [];
     for (const [slug, photos] of Object.entries(cat.photos || {})) {
       if (!def.pick(slug) || !Array.isArray(photos)) continue;
+      const info = categories.find((c) => c && c.slug === slug) || { slug };
       for (const raw of photos) {
-        const p = checkPhoto(raw);
+        const p = checkPhoto(raw, info);
         if (p && !seen.has(p.id) && (!def.keep || def.keep(p))) { seen.add(p.id); list.push(p); }
       }
     }
@@ -595,6 +605,7 @@
       deal();
       prepare(name); // the next game's set, in the background
     } catch {
+      endReview();
       show(startScreen);
       refreshStart();
     } finally {
@@ -604,6 +615,7 @@
   }
 
   function deal() {
+    endReview();
     first = second = null;
     lock = false;
     moves = matched = 0;
@@ -643,6 +655,7 @@
   }
 
   function flip(card) {
+    if (reviewing) { if (card.classList.contains("matched")) openSpot(card); return; }
     if (lock || card === first || card.classList.contains("matched")) return;
     if (!timerId && matched < pairs) startTimer();
 
@@ -698,16 +711,8 @@
     }
     $("winBest").textContent = bestText;
 
-    // Credits for every picture in this game.
-    const list = $("winCreditList");
-    list.innerHTML = "";
-    cards.filter((c) => c.photo).forEach((c) => {
-      const li = document.createElement("li");
-      li.append(creditLine(c.photo));
-      list.appendChild(li);
-    });
-    $("winCredits").hidden = !list.children.length;
-    $("winCredits").open = false;
+    // After the game, the tiles can be flipped for their credits.
+    $("reviewBtn").textContent = gameSource === "mine" ? "🔍 Take a closer look" : "🔍 See who took them";
 
     setTimeout(() => {
       win.hidden = false;
@@ -752,6 +757,167 @@
     board.style.gridTemplateColumns = `repeat(${best.cols}, ${size}px)`;
   }
 
+  // ---------- After the game: flip the tiles for their credits ----------
+  // Inspired by Nature Frames' credit: what it is, who took it, where, and
+  // links to the photo, the photographer and more like it.
+  const spot = $("spot");
+  const spotCard = $("spotCard");
+  const spotInfo = $("spotInfo");
+  const reviewBar = $("reviewBar");
+  let reviewing = false;
+  let spotTile = null;         // the board tile that's lifted out
+  const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function startReview() {
+    win.hidden = true;
+    reviewing = true;
+    document.body.classList.add("review");
+    creditEl.hidden = true;
+    reviewBar.hidden = false;
+    $("reviewHint").textContent = gameSource === "mine"
+      ? "👆 Tap a photo for a closer look"
+      : "👆 Tap a photo to flip it and see who took it";
+  }
+
+  function endReview() {
+    closeSpot(true);
+    reviewing = false;
+    document.body.classList.remove("review");
+    creditEl.hidden = false;
+    reviewBar.hidden = true;
+  }
+
+  function mapsURL(l) {
+    const q = l.lat != null ? `${l.lat.toFixed(6)},${l.lng.toFixed(6)}` : l.name;
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+  }
+
+  /** The back of a lifted tile: a credit like Nature Frames' own. */
+  function renderInfo(p) {
+    spotInfo.replaceChildren();
+    const add = (tag, cls, ...content) => {
+      const el = document.createElement(tag);
+      if (cls) el.className = cls;
+      el.append(...content);
+      spotInfo.appendChild(el);
+      return el;
+    };
+    const nasa = p.source === "nasa";
+    const cat = p.cat || {};
+    const kicker = nasa ? "🚀 NASA"
+      : cat.user ? `🚀 ${cat.user.toUpperCase()} on Unsplash`
+      : cat.slug?.startsWith("zen-") ? `🌿 Zen · ${cat.title || "Calm"}` : "📷 Unsplash";
+    add("div", "kicker", kicker);
+    add("h3", "", p.title);
+    if (nasa) add("p", "byline", `Image: ${p.name} · `, link(p.via, p.profile));
+    else add("p", "byline", "Photo by ", link(p.name, withUTM(p.profile)), " on ", link("Unsplash", withUTM("https://unsplash.com/")));
+    if (p.about) add("p", "about", p.about);
+    if (p.location) {
+      const a = link(p.location.name, mapsURL(p.location));
+      a.className = "place";
+      a.title = "Open in Google Maps";
+      a.prepend("📍 ");
+      spotInfo.appendChild(a);
+    }
+
+    const pills = nasa ? [
+      ["This image at NASA", p.page],
+      [`More from ${p.via}`, p.profile],
+      ...(p.wiki ? [["Learn more on Wikipedia", `https://en.wikipedia.org/wiki/Special:Search?search=${encodeURIComponent(p.wiki)}`]] : []),
+      ...(p.profile !== "https://images.nasa.gov/" ? [["More NASA images", "https://images.nasa.gov/"]] : []),
+    ] : [
+      ["This photo & related images", withUTM(p.page)],
+      [`More by ${p.name}`, withUTM(p.profile)],
+      ...(cat.user ? [[`More from ${cat.user.toUpperCase()} on Unsplash`, withUTM(`https://unsplash.com/@${cat.user}`)]]
+        : cat.query ? [[`More ${(cat.title || cat.query).toLowerCase()} photos`,
+          withUTM(`https://unsplash.com/s/photos/${encodeURIComponent(cat.query.split(/\s+/).join("-"))}`)]] : []),
+    ];
+    const nav = add("nav", "pills");
+    for (const [text, url] of pills) {
+      const a = link(text, url);
+      a.className = "pill-link";
+      nav.appendChild(a);
+    }
+    add("button", "flip-hint", "↺ Tap to see the photo").type = "button";
+  }
+
+  /** A larger Unsplash copy for the lifted tile (shown once it arrives). */
+  function largerImage(p) {
+    if (!p || p.source === "nasa") return null;
+    const sep = p.raw.includes("?") ? "&" : "?";
+    return `${p.raw}${sep}w=1000&h=1000&fit=crop&crop=entropy&q=80&auto=format`;
+  }
+
+  /** Lifts a tile off the board, enlarges it, and flips it to its credits. */
+  function openSpot(tile) {
+    if (spotTile) return;
+    const c = cards[Number(tile.dataset.id)];
+    const img = $("spotImg");
+    img.src = c.src;
+    img.alt = c.photo ? c.photo.title : "Your photo";
+    const bigger = largerImage(c.photo);
+    if (bigger) {
+      const pre = new Image();
+      pre.referrerPolicy = "no-referrer";
+      pre.onload = () => { if (spotTile === tile) img.src = bigger; };
+      pre.src = bigger;
+    }
+    spotCard.classList.toggle("has-info", !!c.photo);
+    spotCard.classList.remove("flipped");
+    if (c.photo) renderInfo(c.photo); else spotInfo.replaceChildren();
+
+    spot.hidden = false;
+    spotTile = tile;
+    const from = tile.getBoundingClientRect();
+    const to = spotCard.getBoundingClientRect();
+    tile.style.visibility = "hidden";
+    const grow = spotCard.animate([
+      { transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})` },
+      { transform: "none" },
+    ], { duration: reduceMotion() ? 0 : 420, easing: "cubic-bezier(.2,.9,.3,1.1)" });
+    spot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: reduceMotion() ? 0 : 300 });
+    // Then turn it over, as if flipping the tile.
+    grow.finished.then(() => {
+      if (spotTile === tile && c.photo) setTimeout(() => { if (spotTile === tile) spotCard.classList.add("flipped"); }, 150);
+    });
+    $("spotClose").focus({ preventScroll: true });
+  }
+
+  /** Turns the card back to its photo and puts it back on the board. */
+  async function closeSpot(now = false) {
+    const tile = spotTile;
+    if (!tile) return;
+    spotTile = null;
+    const done = () => {
+      spot.hidden = true;
+      spotCard.classList.remove("flipped");
+      tile.style.visibility = "";
+    };
+    if (now || reduceMotion() || !tile.isConnected) return done();
+    const flipped = spotCard.classList.contains("flipped");
+    spotCard.classList.remove("flipped");
+    if (flipped) await new Promise((r) => setTimeout(r, 450));
+    const from = tile.getBoundingClientRect();
+    const to = spotCard.getBoundingClientRect();
+    const shrink = spotCard.animate([
+      { transform: "none" },
+      { transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})` },
+    ], { duration: 320, easing: "ease-in" });
+    spot.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, fill: "forwards" });
+    await shrink.finished.catch(() => {});
+    done();
+  }
+
+  spotCard.addEventListener("click", (e) => {
+    if (e.target.closest("a")) return; // links open in a new tab
+    if (spotCard.classList.contains("has-info")) spotCard.classList.toggle("flipped");
+  });
+  spot.addEventListener("click", (e) => { if (e.target === spot) closeSpot(); });
+  $("spotClose").addEventListener("click", () => closeSpot());
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && spotTile) closeSpot(); });
+  $("reviewBtn").addEventListener("click", startReview);
+  $("reviewAgain").addEventListener("click", newGame);
+
   // ---------- Screen switching ----------
   function show(screen) {
     [startScreen, gameScreen].forEach((s) => s.classList.toggle("active", s === screen));
@@ -763,7 +929,7 @@
   });
   $("restartBtn").addEventListener("click", newGame);
   $("againBtn").addEventListener("click", newGame);
-  const goHome = () => { stopTimer(); win.hidden = true; show(startScreen); refreshStart(); };
+  const goHome = () => { stopTimer(); win.hidden = true; endReview(); show(startScreen); refreshStart(); };
   $("homeBtn").addEventListener("click", goHome);
   $("winHomeBtn").addEventListener("click", goHome);
 

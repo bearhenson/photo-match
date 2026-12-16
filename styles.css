@@ -274,7 +274,121 @@ button { font-family: inherit; color: inherit; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.credit a, .credits a { color: inherit; }
+.credit a { color: inherit; }
+
+/* After the game: a hint and Play again under the board */
+.review-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 16px 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  text-align: center;
+}
+.btn-small { width: auto; min-height: 44px; padding: 0 20px; font-size: 1rem; margin: 0; flex: none; }
+.btn-review { margin-top: 14px; min-height: 52px; font-size: 1.1rem; }
+body.review .card.matched { animation: none; cursor: zoom-in; }
+body.review .card.matched:hover .face.front { transform: rotateY(180deg) scale(1.03); }
+
+/* A tile lifted off the board: photo on the front, credits on the back */
+.spot {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(74, 53, 82, 0.45);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  padding: 20px;
+}
+.spot-card {
+  --size: min(88vw, 440px, calc(100vh - 140px));
+  width: var(--size);
+  height: var(--size);
+  perspective: 1400px;
+  transform-origin: 0 0;
+  cursor: pointer;
+}
+.spot-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  transition: transform 0.6s cubic-bezier(.3,.7,.3,1.15);
+}
+.spot-card.flipped .spot-inner { transform: rotateY(180deg); }
+.spot-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 28px;
+  border: 6px solid var(--white);
+  background: var(--white);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+  box-shadow: 0 8px 0 rgba(120, 90, 180, 0.35), 0 24px 60px rgba(74, 53, 82, 0.4);
+}
+.spot-photo img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 22px; }
+.spot-info {
+  transform: rotateY(180deg);
+  padding: 18px 18px 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  text-align: left;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.spot-info .kicker {
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--lavender);
+}
+.spot-info h3 { margin: 0; font-size: 1.15rem; line-height: 1.25; }
+.spot-info p { margin: 0; }
+.spot-info .byline { font-weight: 600; font-size: 0.95rem; }
+.spot-info .about { font-size: 0.85rem; color: var(--ink-soft); line-height: 1.4; }
+.spot-info a { color: inherit; }
+.spot-info .place { font-weight: 600; text-decoration: none; border-bottom: 1px solid rgba(74, 53, 82, 0.25); align-self: flex-start; }
+.spot-info .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.pill-link {
+  display: inline-block;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: #F1ECFF;
+  border: 2px solid #E2D9FF;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.pill-link::after { content: "  ↗"; opacity: 0.7; }
+.pill-link:hover { background: #E6DEFF; border-color: var(--lavender); }
+/* Always in sight at the bottom, even when the credits scroll */
+.flip-hint {
+  position: sticky;
+  bottom: 0;
+  margin: auto -18px 0;
+  border: none;
+  background: linear-gradient(rgba(255,255,255,0), var(--white) 35%);
+  padding: 16px 8px 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.spot-close {
+  position: fixed;
+  top: calc(env(safe-area-inset-top) + 14px);
+  right: calc(env(safe-area-inset-right) + 14px);
+}
 
 /* ---------- Cards ---------- */
 .card {
@@ -426,22 +540,6 @@ button { font-family: inherit; color: inherit; }
   padding: 10px;
 }
 .win-stats .value { font-size: 2rem; }
-.credits {
-  text-align: left;
-  font-size: 0.85rem;
-  color: var(--ink-soft);
-  margin: 4px 0 2px;
-}
-.credits summary { text-align: center; cursor: pointer; font-weight: 600; }
-.credits ul {
-  max-height: 30vh;
-  overflow-y: auto;
-  margin: 8px 0 0;
-  padding-left: 18px;
-  -webkit-user-select: text;
-  user-select: text;
-}
-.credits li { margin-bottom: 4px; }
 .best { min-height: 1.2em; color: var(--ink-soft); font-weight: 600; margin: 12px 0 6px; }
 
 @keyframes bounceIn {

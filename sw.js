@@ -1,7 +1,7 @@
 // Keeps the game working offline after it's added to the Home Screen.
 // Serves the saved copy right away and quietly fetches updates in the background,
 // so a new version shows up the next time the app is opened.
-const CACHE = "photo-match-v3";
+const CACHE = "photo-match-v4";
 const FILES = [
   "./",
   "index.html",

@@ -8,7 +8,14 @@ A memory match game made from your own photos, NASA's pictures, or calming natur
   - **🌿 Zen**: the calming photos from Nature Frames' Zen mode: calm lakes, misty forests, ocean shores, waterfalls, green meadows and mountain valleys. Very dark or loud red photos are left out, as in Zen mode.
 - NASA and Zen pictures come from the photo list that [Nature Frames · Web](https://github.com/bearhenson/nature-frames-web) publishes and refreshes every 3 hours. Photo Match only reads that list and loads the pictures: no keys and no Unsplash API requests. **Every game deals a new set**, and pictures from recent games come up last. A game's pictures load before it starts, so cards flip instantly; any that won't load are swapped for others. These need an internet connection.
 - **You can see it working while pictures load.** Cheerful notes take turns every few seconds, saying where the pictures come from ("🚀 Calling NASA and Unsplash for space pictures…", "🌊 Waiting for the perfect wave…") with a count such as "5 of 12 ready". Each thumbnail pops in as its picture arrives, in place of a shimmering square. If loading takes a while, a "hang tight" note joins in, and there's a little cheer when the set is ready ("🎉 Liftoff!"). If the next game's pictures are still on their way when you press ↻ or **Play again**, a progress bar shows the same messages.
-- **Credit for every picture**, as Unsplash and NASA ask: when you match a pair, its title and photographer (with links) show under the board, and the win screen lists **Photo credits** for the whole game. Unsplash links carry Nature Frames' referral tags.
+- **Credit for every picture**, as Unsplash and NASA ask. While you play, each matched pair's title and photographer (with links) show under the board.
+- **After the game, flip the tiles to see who took them.** On the win screen, tap **🔍 See who took them**, then tap any photo: it lifts off the board, grows, and flips over to show its credits, in the style of Nature Frames' own:
+  - what it is (🚀 NASA, 🚀 NASA on Unsplash, or 🌿 Zen · Calm lake and so on), the title, and "Photo by *Name* on *Unsplash*" (or NASA's "Image: … · *source*"), with links
+  - for NASA pictures, a sentence on what it shows
+  - 📍 where it was taken, linked to Google Maps, when the photographer said
+  - link buttons: **This photo & related images**, **More by** the photographer and **More calm lake photos** (or **This image at NASA**, **More from** that NASA source and **Learn more on Wikipedia**)
+
+  Tap the card to flip between the photo and its credits; tap ✕, outside the card, or press Esc to put it back. Links open in a new tab, and Unsplash links carry Nature Frames' referral tags. With your own photos, the button reads **🔍 Take a closer look** and tiles simply grow.
 - NASA games have 🚀 card backs and Zen games 🌿 ones, in calmer colours.
 - Easy (6 pairs), Medium (8), Hard (12). If you saved more photos than a level needs, each game uses a random set.
 - Shows a move counter, a timer and your best score for each level (kept separately for your photos, NASA and Zen).
