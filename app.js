@@ -199,19 +199,24 @@
     const growing = thumbs.dataset.urls && urls.join(" ").startsWith(thumbs.dataset.urls);
     thumbs.dataset.key = key;
     thumbs.dataset.urls = urls.join(" ");
-    const have = growing ? thumbs.querySelectorAll("img").length : 0;
+    const have = growing ? thumbs.querySelectorAll(".thumb").length : 0;
     if (!growing) thumbs.innerHTML = "";
     thumbs.querySelectorAll(".wait").forEach((w) => w.remove());
+    // Each is a real button: iPhone and iPad only pass on taps on things that
+    // are meant to be tapped, so a plain picture wouldn't respond there.
     items.slice(have).forEach((c, i) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "thumb";
+      button.dataset.i = have + i;
+      button.setAttribute("aria-label", c.photo ? `${c.photo.title}: see who took it` : "A closer look at this photo");
+      button.style.animationDelay = (growing ? 0 : i * 30) + "ms";
       const img = document.createElement("img");
       img.src = c.src;
-      img.alt = c.photo ? c.photo.title : "Your photo";
-      img.dataset.i = have + i;
-      img.tabIndex = 0;
-      img.setAttribute("role", "button");
+      img.alt = "";
       img.referrerPolicy = "no-referrer";
-      img.style.animationDelay = (growing ? 0 : i * 30) + "ms";
-      thumbs.appendChild(img);
+      button.appendChild(img);
+      thumbs.appendChild(button);
     });
     for (let i = 0; i < waiting; i++) {
       const w = document.createElement("span");
@@ -946,10 +951,9 @@
   }
 
   // Before the game, the thumbnails work the same way.
-  const openThumb = (img) => openSpot(img, thumbItems[Number(img.dataset.i)]);
-  thumbs.addEventListener("click", (e) => { if (e.target.matches("img")) openThumb(e.target); });
-  thumbs.addEventListener("keydown", (e) => {
-    if ((e.key === "Enter" || e.key === " ") && e.target.matches("img")) { e.preventDefault(); openThumb(e.target); }
+  thumbs.addEventListener("click", (e) => {
+    const thumb = e.target.closest(".thumb");
+    if (thumb) openSpot(thumb, thumbItems[Number(thumb.dataset.i)]);
   });
 
   /** Turns the card back to its photo and puts it back where it came from. */

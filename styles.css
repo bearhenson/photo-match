@@ -86,13 +86,27 @@ button { font-family: inherit; color: inherit; }
   margin: 0 auto 10px;
 }
 .thumbs:empty { display: none; }
-.thumbs img {
+/* Each thumbnail is a button with the picture inside */
+.thumbs .thumb {
+  display: block;
   width: 100%;
   aspect-ratio: 1;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+  cursor: pointer;
+  animation: pop 0.35s ease-out both;
+  transition: scale 0.15s ease, box-shadow 0.15s ease;
+}
+.thumbs .thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   border-radius: 10px;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.12);
-  animation: pop 0.35s ease-out both;
+  pointer-events: none;
 }
 
 .status {
@@ -100,9 +114,9 @@ button { font-family: inherit; color: inherit; }
   min-height: 1.3em;
   color: var(--ink-soft);
 }
-.thumbs img { cursor: zoom-in; transition: scale 0.15s ease, box-shadow 0.15s ease; }
-.thumbs img:hover { scale: 1.06; box-shadow: 0 6px 12px rgba(120, 80, 140, 0.25); }
-.thumbs img:focus-visible { outline: 3px solid var(--lavender); outline-offset: 2px; }
+.thumbs .thumb:hover { scale: 1.06; box-shadow: 0 6px 12px rgba(120, 80, 140, 0.25); }
+.thumbs .thumb:active { scale: 0.95; }
+.thumbs .thumb:focus-visible { outline: 3px solid var(--lavender); outline-offset: 2px; }
 .thumb-hint { margin: 0 0 4px; font-size: 0.85rem; font-weight: 600; color: var(--ink-soft); }
 
 /* A picture still on its way */

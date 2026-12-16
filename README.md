@@ -92,7 +92,7 @@ Good to know:
 
 ## Updating the game later
 
-Edit the files and upload or push them again. If you change any file, also bump the version in `sw.js` (for example `photo-match-v2` → `photo-match-v3`). The Home Screen app picks up the new version the next time it's opened (sometimes it takes two launches).
+Edit the files and upload or push them again. If you change any file, also bump the version in `sw.js` (for example `photo-match-v2` → `photo-match-v3`). The Home Screen app picks up the new version the next time it's opened (usually straight away; at most it takes one more launch).
 
 **If the site doesn't update after a change reaches `main`:** GitHub sometimes skips publishing, for example when a change was pushed by an app rather than by you. Check the **Actions** tab: each publish shows as a "pages build and deployment" run. If none started for the latest change, go to **Settings → Pages**, set Branch to **None** and **Save**, then set it back to **main** and **/ (root)** and **Save**. GitHub publishes the current `main` within a minute or two.
 
