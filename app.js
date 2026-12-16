@@ -1070,7 +1070,7 @@
     add("div", "kicker", kicker);
     add("h3", "", p.title);
     if (nasa) add("p", "byline", `Image: ${p.name} · `, link(p.via, p.profile));
-    else add("p", "byline", "Photo by ", link(p.name, withUTM(p.profile)), " on ", link("Unsplash", withUTM("https://unsplash.com/")));
+    else add("p", "byline", "Photo by ", link(p.name, withUTM(p.profile)), " on ", link("Unsplash", withUTM(p.page)));
     if (p.about) add("p", "about", p.about);
     if (p.location) {
       const a = link(p.location.name, mapsURL(p.location));
