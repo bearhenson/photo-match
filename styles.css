@@ -194,6 +194,25 @@ button { font-family: inherit; color: inherit; }
 
 .source { margin-top: 0; }
 
+/* Sound: a picker and a volume slider in one row */
+.sound { margin-top: 0; }
+.sound-controls { display: flex; align-items: center; gap: 12px; }
+.sound-controls select {
+  flex: 1;
+  min-height: 52px;
+  padding: 0 14px;
+  border: 3px solid transparent;
+  border-radius: 18px;
+  background: rgba(255,255,255,0.9);
+  font: inherit;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.sound-controls input[type=range] { flex: 1; min-width: 0; accent-color: var(--lavender); }
+.sound-controls.off input[type=range] { opacity: 0.35; }
+.icon-btn.muted { opacity: 0.6; }
+
 .privacy {
   font-size: 0.88rem;
   color: var(--ink-soft);

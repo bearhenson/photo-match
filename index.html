@@ -51,6 +51,21 @@
         </div>
       </fieldset>
 
+      <fieldset class="difficulty sound" id="soundRow">
+        <legend>Sound</legend>
+        <div class="sound-controls">
+          <select id="soundPick" aria-label="Sound while you play">
+            <option value="off">🔇 No sound</option>
+            <option value="ocean">🌊 Ocean waves</option>
+            <option value="rain">🌧️ Gentle rain</option>
+            <option value="birds">🐦 Birdsong</option>
+            <option value="tones">🎐 Soft tones</option>
+            <option value="lofi">🎧 Lo-fi beats</option>
+          </select>
+          <input type="range" id="soundVolume" min="0" max="1" step="0.05" aria-label="Volume">
+        </div>
+      </fieldset>
+
       <button type="button" id="playBtn" class="btn btn-primary" disabled>Play!</button>
       <p class="privacy" id="privacy">🔒 Your photos stay on this device. Nothing is uploaded.</p>
     </div>
@@ -62,6 +77,7 @@
       <button type="button" id="homeBtn" class="icon-btn" aria-label="Back to start">←</button>
       <div class="stat"><span class="label">Moves</span><span id="moves" class="value">0</span></div>
       <div class="stat"><span class="label">Time</span><span id="time" class="value">0:00</span></div>
+      <button type="button" id="muteBtn" class="icon-btn" aria-label="Mute" hidden>🔊</button>
       <button type="button" id="restartBtn" class="icon-btn" aria-label="Reshuffle">↻</button>
     </header>
     <div id="boardWrap" class="board-wrap">

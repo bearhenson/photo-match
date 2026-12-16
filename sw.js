@@ -1,12 +1,13 @@
 // Keeps the game working offline after it's added to the Home Screen.
 // Serves the saved copy right away and quietly fetches updates in the background,
 // so a new version shows up the next time the app is opened.
-const CACHE = "photo-match-v5";
+const CACHE = "photo-match-v6";
 const FILES = [
   "./",
   "index.html",
   "styles.css",
   "app.js",
+  "zen-sound.js",
   "manifest.webmanifest",
   "icons/icon-192.png",
   "icons/icon-512.png",

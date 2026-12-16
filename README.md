@@ -4,7 +4,7 @@ A memory match game made from your own photos, NASA's pictures, or calming natur
 
 - **Three kinds of photos** (the Photos choice on the start screen):
   - **🖼️ Mine**: pick 6–12 photos from your device. They're cropped to squares, shrunk and saved **only in this browser on this device** (IndexedDB). Nothing is uploaded.
-  - **🚀 NASA**: space and Earth pictures from NASA's own sites (the Astronomy Picture of the Day, the NASA Image Library and the EPIC camera's whole-Earth photos) and NASA's account on Unsplash.
+  - **🚀 NASA**: space and Earth pictures, **half from NASA's own sites** (the Astronomy Picture of the Day, the NASA Image Library and the EPIC camera's whole-Earth photos) **and half from NASA's account on Unsplash**, as in Nature Frames. NASA's files are loaded at a smaller size so they arrive quickly. If NASA's sites are slow, the game waits for them, with the usual cheerful messages; if they're down, Unsplash fills in so you can still play.
   - **🌿 Zen**: the calming photos from Nature Frames' Zen mode: calm lakes, misty forests, ocean shores, waterfalls, green meadows and mountain valleys. Very dark or loud red photos are left out, as in Zen mode.
 - NASA and Zen pictures come from the photo list that [Nature Frames · Web](https://github.com/bearhenson/nature-frames-web) publishes and refreshes every 3 hours. Photo Match only reads that list and loads the pictures: no keys and no Unsplash API requests. **Every game deals a new set**, and pictures from recent games come up last. A game's pictures load before it starts, so cards flip instantly; any that won't load are swapped for others. These need an internet connection.
 - **You can see it working while pictures load.** Cheerful notes take turns every few seconds, saying where the pictures come from ("🚀 Calling NASA and Unsplash for space pictures…", "🌊 Waiting for the perfect wave…") with a count such as "5 of 12 ready". Each thumbnail pops in as its picture arrives, in place of a shimmering square. If loading takes a while, a "hang tight" note joins in, and there's a little cheer when the set is ready ("🎉 Liftoff!"). If the next game's pictures are still on their way when you press ↻ or **Play again**, a progress bar shows the same messages.
@@ -16,6 +16,7 @@ A memory match game made from your own photos, NASA's pictures, or calming natur
   - link buttons: **This photo & related images**, **More by** the photographer and **More calm lake photos** (or **This image at NASA**, **More from** that NASA source and **Learn more on Wikipedia**)
 
   Tap the card to flip between the photo and its credits; tap ✕, outside the card, or press Esc to put it back. Links open in a new tab, and Unsplash links carry Nature Frames' referral tags. With your own photos, the button reads **🔍 Take a closer look** and tiles simply grow.
+- **Calming sounds, with any kind of photos** (Sound, on the start screen): **🌊 Ocean waves**, **🌧️ Gentle rain**, **🐦 Birdsong**, **🎐 Soft tones** or **🎧 Lo-fi beats**, the same sounds as Nature Frames' Zen mode, with a volume slider. They're made in the browser as they play, so nothing is downloaded. The 🔊 button in the game bar mutes and unmutes. The sound pauses while the app is in the background and is remembered for next time; after opening the app, it starts with your first tap. On iPhone and iPad, the ring/silent switch mutes web sound: turn it to ring to hear it.
 - NASA games have 🚀 card backs and Zen games 🌿 ones, in calmer colours.
 - Easy (6 pairs), Medium (8), Hard (12). If you saved more photos than a level needs, each game uses a random set.
 - Shows a move counter, a timer and your best score for each level (kept separately for your photos, NASA and Zen).
@@ -28,6 +29,7 @@ A memory match game made from your own photos, NASA's pictures, or calming natur
 | `index.html` | The page |
 | `styles.css` | Look, layout and flip animations |
 | `app.js` | Game logic, on-device photo storage, and the NASA and Zen pictures (from Nature Frames · Web's `data/catalogue.json`) |
+| `zen-sound.js` | The calming sounds, made as they play. A copy of Nature Frames · Web's `site/zen-sound.js`: copy it again when that one changes |
 | `manifest.webmanifest` | Home Screen app settings (name, icons, full screen) |
 | `sw.js` | Offline support |
 | `icons/` | App icons, including `apple-touch-icon.png` for iPhone and iPad |

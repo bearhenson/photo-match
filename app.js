@@ -25,7 +25,12 @@
       emoji: "🚀",
       // NASA's own sites, and NASA's account on Unsplash.
       pick: (slug) => slug === "nasa" || slug === "nasa-unsplash",
-      intro: "Space and Earth from NASA. Every game deals a new set.",
+      // Half of each game from NASA's own sites (Astronomy Picture of the Day,
+      // the Image Library, EPIC's whole Earth), half from NASA on Unsplash.
+      // NASA's files are bigger and slower, so without this the quicker
+      // Unsplash ones would nearly always fill the set first.
+      groups: [(p) => p.source === "nasa", (p) => p.source !== "nasa"],
+      intro: "Space and Earth from NASA's own sites and NASA on Unsplash. Every game deals a new set.",
     },
     zen: {
       name: "Zen photos",
@@ -243,7 +248,13 @@
     if (p.source === "nasa") {
       const list = [];
       if (p.kind === "apod" && p.fallback) list.push(p.fallback);       // APOD's standard size
-      if (p.kind === "library") list.push(p.raw.replace(/~(large|orig)\.jpg$/, "~medium.jpg"));
+      // The Image Library keeps several sizes; the smaller ones load much
+      // faster, and the original can be enormous, so it's never used.
+      if (p.kind === "library") {
+        list.push(p.raw.replace(/~(large|orig)\.jpg$/, "~medium.jpg"), p.raw.replace(/~(large|orig)\.jpg$/, "~small.jpg"));
+        if (!/~orig\.jpg$/.test(p.raw)) list.push(p.raw);
+        return [...new Set(list)].filter(isNASA);
+      }
       list.push(p.raw);
       return [...new Set(list)].filter(isNASA);
     }
@@ -328,21 +339,38 @@
     // A random order, with pictures from recent games at the back.
     const order = shuffle([...pool]).sort((a, b) => recent.has(a.id) - recent.has(b.id));
     const chosen = [];
-    let next = 0;
-    while (chosen.length < MAX_PHOTOS && next < order.length && next < 60) {
-      const batch = order.slice(next, next + MAX_PHOTOS - chosen.length + 2);
-      next += batch.length;
-      // Each picture joins the set as soon as it arrives, and the set is done
-      // as soon as it has twelve (spares still on their way are ignored).
-      await new Promise((resolve) => {
-        let left = batch.length;
-        batch.forEach((p) => loadImage(cardImages(p))
-          .then((src) => {
-            if (chosen.length < MAX_PHOTOS) { chosen.push({ src, photo: p }); onPicture(chosen); }
-          }, () => {})
-          .then(() => { left--; if (!left || chosen.length >= MAX_PHOTOS) resolve(); }));
-      });
+    const tried = new Set();
+
+    // Adds up to `want` pictures from `list` to the set. Each joins as soon
+    // as it arrives; spares still on their way are ignored.
+    async function fill(list, want) {
+      let got = 0;
+      let next = 0;
+      list = list.filter((p) => !tried.has(p.id));
+      while (got < want && chosen.length < MAX_PHOTOS && next < list.length && next < 60) {
+        const batch = list.slice(next, next + want - got + 2);
+        next += batch.length;
+        batch.forEach((p) => tried.add(p.id));
+        await new Promise((resolve) => {
+          let left = batch.length;
+          batch.forEach((p) => loadImage(cardImages(p))
+            .then((src) => {
+              if (got < want && chosen.length < MAX_PHOTOS) { got++; chosen.push({ src, photo: p }); onPicture(chosen); }
+            }, () => {})
+            .then(() => { left--; if (!left || got >= want) resolve(); }));
+        });
+      }
     }
+
+    const groups = SOURCES[name].groups;
+    if (groups) {
+      // An equal share from each group, loaded side by side.
+      const share = Math.floor(MAX_PHOTOS / groups.length);
+      await Promise.all(groups.map((g) => fill(order.filter(g), share)));
+    }
+    // Then whatever's still missing (say, a group's site was down) from any.
+    await fill(order, MAX_PHOTOS - chosen.length);
+    shuffle(chosen); // so a 6-pair game still gets some of each
     if (chosen.length < MAX_PHOTOS) throw new Error("pictures didn't load");
     chosen.forEach((c) => recent.add(c.photo.id));
     // Forget the oldest once most of the pictures have been seen.
@@ -922,6 +950,86 @@
   $("reviewBtn").addEventListener("click", startReview);
   $("reviewAgain").addEventListener("click", newGame);
 
+  // ---------- Sound, with any kind of photos ----------
+  // The calming sounds from Nature Frames' Zen mode, made in the browser as
+  // they play (zen-sound.js, a copy of Nature Frames · Web's), so nothing is
+  // downloaded or streamed. Browsers only start sound after a tap or click.
+  const soundPick = $("soundPick");
+  const soundVolume = $("soundVolume");
+  const muteBtn = $("muteBtn");
+  let sound = ["ocean", "rain", "birds", "tones", "lofi"].includes(safeGet("pm-sound")) ? safeGet("pm-sound") : "off";
+  let volume = Number(safeGet("pm-volume") ?? 0.5);
+  if (!(volume >= 0 && volume <= 1)) volume = 0.5;
+  let muted = safeGet("pm-muted") === "1";
+  let audio = null, audioReady = null, audioStop = null;
+
+  const soundWanted = () => sound !== "off" && !muted && document.visibilityState === "visible";
+
+  /** The sound engine, set up once (null where the browser can't). */
+  function ensureAudio() {
+    audioReady ??= (async () => {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC || !("audioWorklet" in AC.prototype)) return null;
+      const ctx = new AC();
+      await ctx.audioWorklet.addModule("zen-sound.js");
+      const node = new AudioWorkletNode(ctx, "zen-sound", { numberOfInputs: 0, outputChannelCount: [2] });
+      node.connect(ctx.destination);
+      audio = { ctx, node };
+      return audio;
+    })().catch(() => null); // no sound here; the game carries on
+    return audioReady;
+  }
+
+  async function updateSound() {
+    soundPick.value = sound;
+    soundVolume.value = volume;
+    soundVolume.closest(".sound-controls").classList.toggle("off", sound === "off");
+    muteBtn.hidden = sound === "off";
+    muteBtn.textContent = muted ? "🔇" : "🔊";
+    muteBtn.classList.toggle("muted", muted);
+    muteBtn.setAttribute("aria-label", muted ? "Turn the sound on" : "Mute");
+    if (!soundWanted()) {
+      // Fade out gently, then let the device rest.
+      if (audio && !audioStop) {
+        audio.node.port.postMessage({ volume: 0 });
+        audioStop = setTimeout(() => { if (!soundWanted()) audio.ctx.suspend(); audioStop = null; }, 2000);
+      }
+      return;
+    }
+    clearTimeout(audioStop);
+    audioStop = null;
+    const a = await ensureAudio();
+    if (!a || !soundWanted()) return;
+    a.node.port.postMessage({ sound, volume });
+    if (a.ctx.state !== "running") await a.ctx.resume().catch(() => {});
+  }
+
+  soundPick.addEventListener("change", () => {
+    sound = soundPick.value;
+    muted = false;
+    safeSet("pm-sound", sound);
+    safeSet("pm-muted", "0");
+    updateSound();
+  });
+  soundVolume.addEventListener("input", () => {
+    volume = Number(soundVolume.value);
+    safeSet("pm-volume", String(volume));
+    updateSound();
+  });
+  muteBtn.addEventListener("click", () => {
+    muted = !muted;
+    safeSet("pm-muted", muted ? "1" : "0");
+    updateSound();
+  });
+  // Quiet while the app is in the background; back when it returns.
+  document.addEventListener("visibilitychange", updateSound);
+  // The first tap or key after opening lets a chosen sound start.
+  for (const type of ["pointerdown", "keydown", "touchend"]) {
+    addEventListener(type, () => {
+      if (soundWanted() && (!audio || audio.ctx.state !== "running")) updateSound();
+    }, true);
+  }
+
   // ---------- Screen switching ----------
   function show(screen) {
     [startScreen, gameScreen].forEach((s) => s.classList.toggle("active", s === screen));
@@ -944,6 +1052,7 @@
 
   // ---------- Startup ----------
   refreshStart();
+  updateSound();
   loadPhotos()
     .then((blobs) => { if (blobs.length) setPhotos(blobs); })
     .catch(() => {});
@@ -957,5 +1066,5 @@
   }
 
   // Expose a tiny hook for automated testing only.
-  window.__photoMatch = { setPhotos, get deck() { return deck; } };
+  window.__photoMatch = { setPhotos, get deck() { return deck; }, get audioState() { return audio ? audio.ctx.state : "none"; } };
 })();
