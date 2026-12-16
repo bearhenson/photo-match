@@ -303,10 +303,68 @@
   }
 
   /** Apple Maps on iPhone, iPad and Mac; Google Maps elsewhere. */
-  function placeURL(lat, lng) {
+  function placeURL(lat, lng, label = "Where this photo was taken") {
     return /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)
-      ? `https://maps.apple.com/?ll=${lat},${lng}&q=${encodeURIComponent("Where this photo was taken")}`
+      ? `https://maps.apple.com/?ll=${lat},${lng}&q=${encodeURIComponent(label)}`
       : `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+  }
+
+  // ---------- Place names for your photos ----------
+  // A photo's position is turned into a place name and address by OpenStreetMap's
+  // free Nominatim service, only when you open that photo's card. Answers are kept
+  // on this device so each spot is asked about once. Nominatim asks for at most
+  // one request a second, so requests wait their turn.
+  const PLACES_KEY = "pm-places";
+  let placeCache = null;
+  let placeQueue = Promise.resolve();
+  let lastPlaceAsk = 0;
+
+  function placeKey(lat, lng) { return `${lat.toFixed(4)},${lng.toFixed(4)}`; }
+
+  function cachedPlaces() {
+    if (!placeCache) {
+      try { placeCache = JSON.parse(safeGet(PLACES_KEY)) || {}; } catch { placeCache = {}; }
+    }
+    return placeCache;
+  }
+
+  /** { name, address } for a spot, or null if it can't be found. */
+  function placeName(lat, lng) {
+    const key = placeKey(lat, lng);
+    const cache = cachedPlaces();
+    if (key in cache) return Promise.resolve(cache[key]);
+    const job = placeQueue.then(async () => {
+      if (key in cache) return cache[key];
+      const wait = lastPlaceAsk + 1100 - Date.now();
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      lastPlaceAsk = Date.now();
+      const lang = encodeURIComponent(navigator.language || "en");
+      const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=${lang}`);
+      if (!res.ok) throw new Error(`place lookup ${res.status}`);
+      const place = describePlace(await res.json());
+      const keys = Object.keys(cache);
+      if (keys.length >= 300) delete cache[keys[0]]; // keep the list small
+      cache[key] = place;
+      safeSet(PLACES_KEY, JSON.stringify(cache));
+      return place;
+    });
+    placeQueue = job.catch(() => {});
+    return job;
+  }
+
+  /** A short name ("Golden Gate Bridge", "12 Ocean Road") and the area around it. */
+  function describePlace(data) {
+    const a = data?.address;
+    if (!a) return null;
+    const street = [a.house_number, a.road || a.pedestrian || a.footway || a.path].filter(Boolean).join(" ");
+    const town = a.city || a.town || a.village || a.hamlet || a.municipality || a.county;
+    const area = [a.suburb || a.neighbourhood, town, a.state || a.region, a.country]
+      .filter((x, i, all) => x && all.indexOf(x) === i);
+    const name = data.name && data.name !== street ? data.name : "";
+    const first = name || street || area.shift() || "";
+    const rest = area.filter((x) => x !== first);
+    if (!first) return null;
+    return { name: first, address: [name && street, ...rest].filter(Boolean).join(", ") };
   }
 
   const hasDetails = (info) => !!(info && (info.taken || info.fileDate || info.lat != null));
@@ -1098,14 +1156,32 @@
       add("p", "about", "It doesn't say when it was taken.");
     }
     if (info.lat != null) {
-      const a = link("See where it was taken", placeURL(info.lat, info.lng));
+      // A map link, then the place's name and address once they're found.
+      const a = link("Finding the place…", placeURL(info.lat, info.lng));
       a.className = "place";
       a.title = "Open in Maps";
       a.prepend("📍 ");
       spotInfo.appendChild(a);
-      const ns = `${Math.abs(info.lat).toFixed(3)}° ${info.lat >= 0 ? "N" : "S"}`;
-      const ew = `${Math.abs(info.lng).toFixed(3)}° ${info.lng >= 0 ? "E" : "W"}`;
-      add("p", "about", `${ns}, ${ew}`);
+      const address = add("p", "about address", "");
+      const showPlace = (place) => {
+        if (spotShowing !== c) return; // the card has moved on
+        if (place) {
+          a.lastChild.textContent = place.name;
+          a.href = placeURL(info.lat, info.lng, place.name);
+          address.textContent = place.address;
+          const credit = document.createElement("p");
+          credit.className = "about osm";
+          credit.append("Place names © ", link("OpenStreetMap", "https://www.openstreetmap.org/copyright"));
+          address.after(credit);
+        } else {
+          // No name for it (or no connection): the map link and the coordinates.
+          a.lastChild.textContent = "See where it was taken";
+          const ns = `${Math.abs(info.lat).toFixed(3)}° ${info.lat >= 0 ? "N" : "S"}`;
+          const ew = `${Math.abs(info.lng).toFixed(3)}° ${info.lng >= 0 ? "E" : "W"}`;
+          address.textContent = `${ns}, ${ew}`;
+        }
+      };
+      placeName(info.lat, info.lng).then(showPlace, () => showPlace(null));
     } else {
       add("p", "about", "It doesn't say where (phones often leave that out).");
     }

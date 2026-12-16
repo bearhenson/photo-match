@@ -402,6 +402,9 @@ body.review .card.matched:hover .face.front { transform: rotateY(180deg) scale(1
 .spot-info p { margin: 0; }
 .spot-info .byline { font-weight: 600; font-size: 0.95rem; }
 .spot-info .about { font-size: 0.85rem; color: var(--ink-soft); line-height: 1.4; }
+.spot-info .address:empty { display: none; }
+.spot-info .osm { font-size: 0.72rem; opacity: 0.8; }
+.spot-info .osm a { color: inherit; }
 .spot-info a { color: inherit; }
 .spot-info .place { font-weight: 600; text-decoration: none; border-bottom: 1px solid rgba(74, 53, 82, 0.25); align-self: flex-start; }
 /* Your photos: others taken the same day */
