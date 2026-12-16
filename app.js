@@ -100,7 +100,11 @@
   const win = $("win");
   const loading = $("loading");
 
-  let photoURLs = [];          // object URLs for stored photos
+  // Your own photos: { src (object URL), info }. `info` is when and where the
+  // photo was taken, read from it when picked ({ taken?, lat?, lng? }), null
+  // when the photo didn't say, or undefined for photos saved before this
+  // existed.
+  let myPhotos = [];
   let pairs = Number(safeGet("pm-pairs")) || 6;
   let source = SOURCES[safeGet("pm-source")] ? safeGet("pm-source") : "mine";
 
@@ -117,13 +121,13 @@
     });
   }
 
-  async function savePhotos(blobs) {
+  async function savePhotos(items) {
     const db = await openDB();
     await new Promise((resolve, reject) => {
       const tx = db.transaction(STORE, "readwrite");
       const store = tx.objectStore(STORE);
       store.clear();
-      blobs.forEach((blob, i) => store.put({ id: i, blob }));
+      items.forEach(({ blob, info }, i) => store.put({ id: i, blob, info: info || null }));
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error);
@@ -139,7 +143,7 @@
       req.onerror = () => reject(req.error);
     });
     db.close();
-    return rows.sort((a, b) => a.id - b.id).map((r) => r.blob);
+    return rows.sort((a, b) => a.id - b.id).map((r) => ({ blob: r.blob, info: r.info }));
   }
 
   function safeGet(key) {
@@ -175,11 +179,125 @@
     return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
   }
 
-  function setPhotos(blobs) {
-    photoURLs.forEach((u) => URL.revokeObjectURL(u));
-    photoURLs = blobs.map((b) => URL.createObjectURL(b));
+  function setPhotos(items) {
+    myPhotos.forEach((p) => URL.revokeObjectURL(p.src));
+    myPhotos = items.map((it) => (it instanceof Blob ? { blob: it } : it))
+      .map(({ blob, info }) => ({ src: URL.createObjectURL(blob), info }));
     refreshStart();
   }
+
+  // ---------- When and where your photos were taken ----------
+  // Phones and cameras write these into the photo file (Exif). They're read
+  // here, on the device, before the photo is shrunk (which drops them). Phones
+  // often leave out the place when sharing a photo, so it may not be there.
+
+  /** { taken: "2023-06-14T15:42:10", lat, lng }, either part missing when the
+   *  photo doesn't say; null when it says neither. */
+  async function readPhotoInfo(file) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    // "Exif\0\0" comes just before the details, in JPEG and HEIC photos alike.
+    for (let i = bytes.indexOf(0x45); i >= 0 && i < bytes.length - 14; i = bytes.indexOf(0x45, i + 1)) {
+      if (bytes[i + 1] === 0x78 && bytes[i + 2] === 0x69 && bytes[i + 3] === 0x66 && bytes[i + 4] === 0 && bytes[i + 5] === 0) {
+        const info = parseExif(new DataView(bytes.buffer, bytes.byteOffset + i + 6));
+        if (info) return info;
+      }
+    }
+    return null;
+  }
+
+  function parseExif(dv) {
+    try {
+      const le = dv.getUint16(0) === 0x4949; // "II": little-endian; "MM": big-endian
+      if ((!le && dv.getUint16(0) !== 0x4d4d) || dv.getUint16(2, le) !== 42) return null;
+      const u16 = (o) => dv.getUint16(o, le);
+      const u32 = (o) => dv.getUint32(o, le);
+      const SIZE = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8 };
+      const readDir = (off) => {
+        const tags = {};
+        for (let k = 0, n = u16(off); k < n; k++) {
+          const e = off + 2 + k * 12;
+          tags[u16(e)] = { type: u16(e + 2), count: u32(e + 4), at: e + 8 };
+        }
+        return tags;
+      };
+      const where = (t) => ((SIZE[t.type] || 1) * t.count > 4 ? u32(t.at) : t.at);
+      const text = (t) => {
+        if (!t) return "";
+        let s = "";
+        for (let k = 0, o = where(t); k < t.count; k++) {
+          const c = dv.getUint8(o + k);
+          if (!c) break;
+          s += String.fromCharCode(c);
+        }
+        return s.trim();
+      };
+      const numbers = (t) => Array.from({ length: t.count }, (_, k) => {
+        const o = where(t) + k * 8;
+        return u32(o + 4) ? u32(o) / u32(o + 4) : 0;
+      });
+
+      const main = readDir(u32(4));
+      const exif = main[0x8769] ? readDir(u32(main[0x8769].at)) : {};
+      const gps = main[0x8825] ? readDir(u32(main[0x8825].at)) : {};
+      const info = {};
+
+      // Taken (DateTimeOriginal), else digitised, else the file's own date.
+      const m = /^(\d{4}):(\d{2}):(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/
+        .exec(text(exif[0x9003]) || text(exif[0x9004]) || text(main[0x0132]));
+      if (m && +m[1] >= 1900 && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31) {
+        info.taken = `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6] || "00"}`;
+      }
+      // Place: degrees, minutes and seconds, north/south and east/west.
+      if (gps[2] && gps[4]) {
+        const deg = (t) => { const [d = 0, mi = 0, s = 0] = numbers(t); return d + mi / 60 + s / 3600; };
+        let lat = deg(gps[2]), lng = deg(gps[4]);
+        if (text(gps[1]).toUpperCase() === "S") lat = -lat;
+        if (text(gps[3]).toUpperCase() === "W") lng = -lng;
+        if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && (lat || lng)) {
+          info.lat = Math.round(lat * 1e6) / 1e6;
+          info.lng = Math.round(lng * 1e6) / 1e6;
+        }
+      }
+      return info.taken || info.lat != null ? info : null;
+    } catch {
+      return null; // not readable: the photo simply has no details
+    }
+  }
+
+  /** The moment a photo was taken, in its own local time. */
+  function takenDate(taken) {
+    const [y, mo, d, h, mi] = taken.split(/[-T:]/).map(Number);
+    return new Date(y, mo - 1, d, h, mi);
+  }
+
+  /** "today", "3 days ago", "2 years ago", or a cheer on the anniversary. */
+  function howLongAgo(when) {
+    const now = new Date();
+    const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+    const days = Math.round((day(now) - day(when)) / 864e5);
+    if (days < 0) return "";
+    if (days === 0) return "today";
+    if (days === 1) return "yesterday";
+    if (days < 7) return `${days} days ago`;
+    if (days < 30) return `${Math.floor(days / 7)} week${days < 14 ? "" : "s"} ago`;
+    const years = now.getFullYear() - when.getFullYear();
+    if (years >= 1 && now.getMonth() === when.getMonth() && now.getDate() === when.getDate()) {
+      return `🎂 ${years} year${years === 1 ? "" : "s"} ago today!`;
+    }
+    const months = years * 12 + now.getMonth() - when.getMonth() - (now.getDate() < when.getDate() ? 1 : 0);
+    if (months < 12) return `${Math.max(1, months)} month${months > 1 ? "s" : ""} ago`;
+    const whole = Math.floor(months / 12);
+    return `${whole} year${whole === 1 ? "" : "s"} ago`;
+  }
+
+  /** Apple Maps on iPhone, iPad and Mac; Google Maps elsewhere. */
+  function placeURL(lat, lng) {
+    return /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)
+      ? `https://maps.apple.com/?ll=${lat},${lng}&q=${encodeURIComponent("Where this photo was taken")}`
+      : `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+  }
+
+  const hasDetails = (info) => !!(info && (info.taken || info.lat != null));
 
   let thumbItems = [];         // what each thumbnail shows: { src, photo? }
 
@@ -191,9 +309,7 @@
     const urls = items.map((c) => c.src);
     const hint = $("thumbHint");
     hint.hidden = !items.length;
-    hint.textContent = items.some((c) => c.photo)
-      ? "👆 Tap a picture to see who took it"
-      : "👆 Tap a photo for a closer look";
+    hint.textContent = items.some((c) => c.photo) ? "👆 Tap a picture to see who took it" : ownPhotoHint();
     const key = urls.join(" ") + "+" + waiting;
     if (thumbs.dataset.key === key) return; // already showing these
     const growing = thumbs.dataset.urls && urls.join(" ").startsWith(thumbs.dataset.urls);
@@ -209,7 +325,8 @@
       button.type = "button";
       button.className = "thumb";
       button.dataset.i = have + i;
-      button.setAttribute("aria-label", c.photo ? `${c.photo.title}: see who took it` : "A closer look at this photo");
+      button.setAttribute("aria-label", c.photo ? `${c.photo.title}: see who took it`
+        : hasDetails(c.mine) ? "See when and where this photo was taken" : "A closer look at this photo");
       button.style.animationDelay = (growing ? 0 : i * 30) + "ms";
       const img = document.createElement("img");
       img.src = c.src;
@@ -461,10 +578,18 @@
 
     let n, status;
     if (mine) {
-      n = photoURLs.length;
-      showThumbs(photoURLs.map((src) => ({ src })));
+      n = myPhotos.length;
+      showThumbs(myPhotos.map((p) => ({ src: p.src, mine: p.info || {} })));
       pickText.textContent = n ? "Pick different photos" : "Pick photos";
-      status = n === 0 ? "Pick 6 to 12 photos to get started." : `${n} photo${n === 1 ? "" : "s"} ready.`;
+      status = n === 0 ? "Pick 6 to 12 photos to get started." : `${n} photo${n === 1 ? "" : "s"} ready`;
+      if (n) {
+        // Say how many told us when and where, so it's clear what to expect.
+        const dated = myPhotos.filter((p) => p.info?.taken).length;
+        const placed = myPhotos.filter((p) => p.info?.lat != null).length;
+        if (myPhotos.every((p) => p.info === undefined)) status += ". Pick them again to see when and where they were taken.";
+        else if (!dated && !placed) status += ". They don't say when or where they were taken.";
+        else status += ` · ${dated ? `${dated} with dates` : "no dates"} · ${placed ? `${placed} with places` : "no places"}`;
+      }
     } else {
       const entry = prepare(source);
       const def = SOURCES[source];
@@ -523,16 +648,20 @@
 
     setLoading("Getting your photos ready…");
     try {
-      const results = await Promise.allSettled(files.map(makeSquare));
-      const blobs = results.filter((r) => r.status === "fulfilled" && r.value).map((r) => r.value);
-      if (blobs.length < MIN_PHOTOS) {
-        refreshStart(`Only ${blobs.length} of those photos could be opened. Please try others.`, true);
+      // Each photo's date and place are read before it's shrunk.
+      const results = await Promise.allSettled(files.map(async (f) => {
+        const [blob, info] = await Promise.all([makeSquare(f), readPhotoInfo(f).catch(() => null)]);
+        return blob && { blob, info };
+      }));
+      const items = results.filter((r) => r.status === "fulfilled" && r.value).map((r) => r.value);
+      if (items.length < MIN_PHOTOS) {
+        refreshStart(`Only ${items.length} of those photos could be opened. Please try others.`, true);
         return;
       }
-      await savePhotos(blobs).catch(() => {
+      await savePhotos(items).catch(() => {
         note = "Couldn't save photos on this device, but you can still play now.";
       });
-      setPhotos(blobs);
+      setPhotos(items);
       if (note) refreshStart(note, true);
     } finally {
       setLoading(null);
@@ -648,7 +777,7 @@
     if (source === "mine") {
       gameSource = "mine";
       // Choose a fresh random set of photos each game when there are spares.
-      cards = shuffle(photoURLs.map((src) => ({ src }))).slice(0, pairs);
+      cards = shuffle(myPhotos.map((p) => ({ src: p.src, mine: p.info || {} }))).slice(0, pairs);
       deal();
       return;
     }
@@ -769,7 +898,8 @@
     $("winBest").textContent = bestText;
 
     // After the game, the tiles can be flipped for their credits.
-    $("reviewBtn").textContent = gameSource === "mine" ? "🔍 Take a closer look" : "🔍 See who took them";
+    $("reviewBtn").textContent = gameSource !== "mine" ? "🔍 See who took them"
+      : cards.some((c) => hasDetails(c.mine)) ? "🔍 When and where?" : "🔍 Take a closer look";
 
     setTimeout(() => {
       win.hidden = false;
@@ -831,8 +961,7 @@
     document.body.classList.add("review");
     creditEl.hidden = true;
     reviewBar.hidden = false;
-    $("reviewHint").textContent = gameSource === "mine"
-      ? "👆 Tap a photo for a closer look"
+    $("reviewHint").textContent = gameSource === "mine" ? ownPhotoHint()
       : "👆 Tap a photo to flip it and see who took it";
     layoutBoard(); // the line under the board takes a little room
   }
@@ -915,9 +1044,75 @@
     return `translate(${dx}px, ${dy}px) scale(${Math.max(from.width / to.width, from.height / to.height)})`;
   }
 
-  /** Lifts a tile off the board, enlarges it, and flips it to its credits. */
-  function openSpot(tile, c) {
-    if (spotTile || !c) return;
+  function ownPhotoHint() {
+    return myPhotos.some((p) => hasDetails(p.info))
+      ? "👆 Tap a photo to see when and where it was taken"
+      : "👆 Tap a photo for a closer look";
+  }
+
+  /** The back of one of your own photos: when, where, and others from that day. */
+  function renderMine(c) {
+    spotInfo.replaceChildren();
+    const add = (tag, cls, ...content) => {
+      const el = document.createElement(tag);
+      if (cls) el.className = cls;
+      el.append(...content);
+      spotInfo.appendChild(el);
+      return el;
+    };
+    const info = c.mine;
+    add("div", "kicker", "🖼️ Your photo");
+    if (info.taken) {
+      const when = takenDate(info.taken);
+      add("h3", "", when.toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" }));
+      add("p", "byline", [when.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }), howLongAgo(when)].filter(Boolean).join(" · "));
+    } else {
+      add("h3", "", "Your photo");
+      add("p", "about", "It doesn't say when it was taken.");
+    }
+    if (info.lat != null) {
+      const a = link("See where it was taken", placeURL(info.lat, info.lng));
+      a.className = "place";
+      a.title = "Open in Maps";
+      a.prepend("📍 ");
+      spotInfo.appendChild(a);
+      const ns = `${Math.abs(info.lat).toFixed(3)}° ${info.lat >= 0 ? "N" : "S"}`;
+      const ew = `${Math.abs(info.lng).toFixed(3)}° ${info.lng >= 0 ? "E" : "W"}`;
+      add("p", "about", `${ns}, ${ew}`);
+    } else if (info.taken) {
+      add("p", "about", "It doesn't say where (phones often leave that out).");
+    }
+
+    // Taken the same day: your other photos from that day, to tap through.
+    const day = info.taken?.slice(0, 10);
+    const same = day ? myPhotos.filter((p) => p.src !== c.src && p.info?.taken?.slice(0, 10) === day) : [];
+    if (same.length) {
+      add("h4", "same-day-title", `Taken the same day (${same.length} more)`);
+      const row = add("div", "same-day");
+      for (const p of same) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "same-day-photo";
+        b.setAttribute("aria-label", "Show this photo from the same day");
+        const im = document.createElement("img");
+        im.src = p.src;
+        im.alt = "";
+        b.appendChild(im);
+        b.addEventListener("click", () => {
+          fillSpot({ src: p.src, mine: p.info || {} });
+          spotCard.classList.remove("flipped"); // show the photo; tap it for its details
+        });
+        row.appendChild(b);
+      }
+    }
+    add("button", "flip-hint", "↺ Tap to see the photo").type = "button";
+  }
+
+  let spotShowing = null;      // the picture on the lifted card
+
+  /** Puts a picture, and its credits or details, on the lifted card. */
+  function fillSpot(c) {
+    spotShowing = c;
     const img = $("spotImg");
     const bg = $("spotBg");
     img.src = bg.src = c.src;
@@ -926,12 +1121,23 @@
     if (bigger) {
       const pre = new Image();
       pre.referrerPolicy = "no-referrer";
-      pre.onload = () => { if (spotTile === tile) img.src = bg.src = bigger; };
+      pre.onload = () => { if (spotShowing === c) img.src = bg.src = bigger; };
       pre.src = bigger;
     }
-    spotCard.classList.toggle("has-info", !!c.photo);
+    const details = !!c.photo || hasDetails(c.mine);
+    spotCard.classList.toggle("has-info", details);
+    if (c.photo) renderInfo(c.photo);
+    else if (details) renderMine(c);
+    else spotInfo.replaceChildren();
+    spotInfo.scrollTop = 0;
+    return details;
+  }
+
+  /** Lifts a tile off the board, enlarges it, and flips it to its credits. */
+  function openSpot(tile, c) {
+    if (spotTile || !c) return;
     spotCard.classList.remove("flipped");
-    if (c.photo) renderInfo(c.photo); else spotInfo.replaceChildren();
+    const details = fillSpot(c);
 
     spot.hidden = false;
     spotTile = tile;
@@ -945,7 +1151,7 @@
     spot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: reduceMotion() ? 0 : 300 });
     // Then turn it over, as if flipping the tile.
     grow.finished.then(() => {
-      if (spotTile === tile && c.photo) setTimeout(() => { if (spotTile === tile) spotCard.classList.add("flipped"); }, 150);
+      if (spotTile === tile && details) setTimeout(() => { if (spotTile === tile) spotCard.classList.add("flipped"); }, 150);
     });
     $("spotClose").focus({ preventScroll: true });
   }
@@ -986,7 +1192,7 @@
   }
 
   spotCard.addEventListener("click", (e) => {
-    if (e.target.closest("a")) return; // links open in a new tab
+    if (e.target.closest("a, .same-day-photo")) return; // links open in a new tab; photos swap
     if (spotCard.classList.contains("has-info")) spotCard.classList.toggle("flipped");
   });
   spot.addEventListener("click", (e) => { if (e.target === spot) closeSpot(); });

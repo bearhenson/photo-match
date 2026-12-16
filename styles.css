@@ -404,6 +404,30 @@ body.review .card.matched:hover .face.front { transform: rotateY(180deg) scale(1
 .spot-info .about { font-size: 0.85rem; color: var(--ink-soft); line-height: 1.4; }
 .spot-info a { color: inherit; }
 .spot-info .place { font-weight: 600; text-decoration: none; border-bottom: 1px solid rgba(74, 53, 82, 0.25); align-self: flex-start; }
+/* Your photos: others taken the same day */
+.spot-info .same-day-title {
+  margin: 6px 0 0;
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+}
+.spot-info .same-day { display: flex; flex-wrap: wrap; gap: 8px; }
+.same-day-photo {
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 3px solid var(--white);
+  border-radius: 12px;
+  background: none;
+  box-shadow: 0 2px 8px rgba(74, 53, 82, 0.25);
+  cursor: pointer;
+  overflow: hidden;
+  transition: scale 0.15s ease;
+}
+.same-day-photo:hover { scale: 1.06; }
+.same-day-photo img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
 .spot-info .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .pill-link {
   display: inline-block;
@@ -721,6 +745,9 @@ body.review .card.matched:hover .face.front { transform: rotateY(180deg) scale(1
   }
   .spot-info > * { grid-column: 1; }
   .spot-info .pills { grid-column: 2; grid-row: 1 / span 6; flex-direction: column; align-items: stretch; margin-top: 0; }
+  .spot-info .same-day-title { grid-column: 2; grid-row: 1; margin-top: 0; }
+  .spot-info .same-day { grid-column: 2; grid-row: 2 / span 5; align-content: start; }
+  .same-day-photo { width: 56px; height: 56px; }
   .spot-info .flip-hint { grid-column: 1 / -1; }
   .spot-info h3 { font-size: 1.05rem; }
   .spot-close { top: 12px; right: 12px; }
