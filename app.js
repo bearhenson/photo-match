@@ -624,6 +624,17 @@
     timerId = null;
   }
 
+  /** `n` pictures from the set, in a random mix. With groups (NASA: its own
+   *  sites and Unsplash), each group gets an equal share where it can. */
+  function pickCards(set, n, groups) {
+    const mixed = shuffle([...set]);
+    if (!groups) return mixed.slice(0, n);
+    const share = Math.floor(n / groups.length);
+    const picked = groups.flatMap((g) => mixed.filter((c) => g(c.photo)).slice(0, share));
+    const rest = mixed.filter((c) => !picked.includes(c));
+    return shuffle([...picked, ...rest.slice(0, n - picked.length)]);
+  }
+
   /** Gets this game's pictures, then deals. NASA and Zen get a new set each game. */
   async function newGame() {
     if (dealing) return;
@@ -642,7 +653,7 @@
     try {
       const set = await takeSet(name);
       gameSource = name;
-      cards = shuffle([...set]).slice(0, pairs); // a mix, so 6 pairs still get some of each kind
+      cards = pickCards(set, pairs, SOURCES[name].groups);
       deal();
       prepare(name); // the next game's set, in the background
     } catch {
@@ -818,6 +829,7 @@
     $("reviewHint").textContent = gameSource === "mine"
       ? "👆 Tap a photo for a closer look"
       : "👆 Tap a photo to flip it and see who took it";
+    layoutBoard(); // the line under the board takes a little room
   }
 
   function endReview() {
@@ -826,6 +838,7 @@
     document.body.classList.remove("review");
     creditEl.hidden = false;
     reviewBar.hidden = true;
+    layoutBoard();
   }
 
   function mapsURL(l) {
@@ -882,24 +895,33 @@
     add("button", "flip-hint", "↺ Tap to see the photo").type = "button";
   }
 
-  /** A larger Unsplash copy for the lifted tile (shown once it arrives). */
+  /** A larger Unsplash copy for the lifted tile, the whole photo rather than
+   *  the square crop on the cards (shown once it arrives). */
   function largerImage(p) {
     if (!p || p.source === "nasa") return null;
     const sep = p.raw.includes("?") ? "&" : "?";
-    return `${p.raw}${sep}w=1000&h=1000&fit=crop&crop=entropy&q=80&auto=format`;
+    return `${p.raw}${sep}w=1200&h=1200&fit=max&q=80&auto=format`;
+  }
+
+  /** Where the card starts (and ends): centred on the tile, the tile's size. */
+  function fromTile(from, to) {
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    return `translate(${dx}px, ${dy}px) scale(${Math.max(from.width / to.width, from.height / to.height)})`;
   }
 
   /** Lifts a tile off the board, enlarges it, and flips it to its credits. */
   function openSpot(tile, c) {
     if (spotTile || !c) return;
     const img = $("spotImg");
-    img.src = c.src;
+    const bg = $("spotBg");
+    img.src = bg.src = c.src;
     img.alt = c.photo ? c.photo.title : "Your photo";
     const bigger = largerImage(c.photo);
     if (bigger) {
       const pre = new Image();
       pre.referrerPolicy = "no-referrer";
-      pre.onload = () => { if (spotTile === tile) img.src = bigger; };
+      pre.onload = () => { if (spotTile === tile) img.src = bg.src = bigger; };
       pre.src = bigger;
     }
     spotCard.classList.toggle("has-info", !!c.photo);
@@ -912,7 +934,7 @@
     const to = spotCard.getBoundingClientRect();
     tile.style.visibility = "hidden";
     const grow = spotCard.animate([
-      { transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})` },
+      { transform: fromTile(from, to) },
       { transform: "none" },
     ], { duration: reduceMotion() ? 0 : 420, easing: "cubic-bezier(.2,.9,.3,1.1)" });
     spot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: reduceMotion() ? 0 : 300 });
@@ -952,7 +974,7 @@
     const to = spotCard.getBoundingClientRect();
     const shrink = spotCard.animate([
       { transform: "none" },
-      { transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})` },
+      { transform: fromTile(from, to) },
     ], { duration: 320, easing: "ease-in", fill: "forwards" });
     anims = [shrink, spot.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, fill: "forwards" })];
     await shrink.finished.catch(() => {});

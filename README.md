@@ -21,6 +21,7 @@ A memory match game made from your own photos, NASA's pictures, or calming natur
 - NASA games have 🚀 card backs and Zen games 🌿 ones, in calmer colours.
 - Easy (6 pairs), Medium (8), Hard (12). If you saved more photos than a level needs, each game uses a random set.
 - Shows a move counter, a timer and your best score for each level (kept separately for your photos, NASA and Zen).
+- **Fits iPhone, iPad and computers, upright or on their side.** On a phone held sideways, the start screen sits in two columns (photos on the left; difficulty, sound and Play on the right), the win card puts the buttons beside the results, and a lifted card turns wide with its links in a second column. The lifted card shows the whole photo, not just the square on the tile.
 - Opens full screen once it's added to the Home Screen, and works offline with your own photos (NASA and Zen need an internet connection).
 
 ## Files

@@ -22,6 +22,7 @@
   <!-- START SCREEN -->
   <main id="start" class="screen active">
     <div class="start-card">
+      <div class="start-main">
       <h1 class="title">Photo <span>Match</span></h1>
       <p class="subtitle">Turn your favorite photos into a memory game.</p>
 
@@ -42,6 +43,9 @@
         <span aria-hidden="true">🖼️</span> <span id="pickText">Pick photos</span>
       </label>
       <input id="filePicker" type="file" accept="image/*" multiple hidden>
+      </div>
+
+      <div class="start-side">
 
       <fieldset class="difficulty" id="difficulty">
         <legend>Difficulty</legend>
@@ -69,6 +73,7 @@
 
       <button type="button" id="playBtn" class="btn btn-primary" disabled>Play!</button>
       <p class="privacy" id="privacy">🔒 Your photos stay on this device. Nothing is uploaded.</p>
+      </div>
     </div>
   </main>
 
@@ -95,6 +100,7 @@
   <div id="win" class="overlay" hidden>
     <div id="confetti" class="confetti" aria-hidden="true"></div>
     <div class="win-card" role="dialog" aria-labelledby="winTitle">
+      <div class="win-main">
       <div class="win-emoji" aria-hidden="true">🎉</div>
       <h2 id="winTitle">You did it!</h2>
       <div class="win-stats">
@@ -102,9 +108,12 @@
         <div><span class="label">Time</span><span id="winTime" class="value">0:00</span></div>
       </div>
       <p id="winBest" class="best"></p>
+      </div>
+      <div class="win-actions">
       <button type="button" id="againBtn" class="btn btn-primary">Play again</button>
       <button type="button" id="reviewBtn" class="btn btn-secondary btn-review">🔍 See who took them</button>
       <button type="button" id="winHomeBtn" class="btn btn-link">Change photos or difficulty</button>
+      </div>
     </div>
   </div>
 
@@ -112,7 +121,7 @@
   <div id="spot" class="spot" hidden>
     <div id="spotCard" class="spot-card" role="dialog" aria-label="Photo and credits">
       <div class="spot-inner">
-        <div class="spot-face spot-photo"><img id="spotImg" alt=""></div>
+        <div class="spot-face spot-photo"><img id="spotBg" class="spot-bg" alt="" aria-hidden="true"><img id="spotImg" alt=""></div>
         <div class="spot-face spot-info" id="spotInfo"></div>
       </div>
     </div>
