@@ -888,10 +888,14 @@
     const tile = spotTile;
     if (!tile) return;
     spotTile = null;
+    let anims = [];
     const done = () => {
       spot.hidden = true;
       spotCard.classList.remove("flipped");
       tile.style.visibility = "";
+      // Clear the closing fade and shrink, or they'd keep the next card
+      // invisible (they hold their last frame until cancelled).
+      anims.forEach((a) => a.cancel());
     };
     if (now || reduceMotion() || !tile.isConnected) return done();
     const flipped = spotCard.classList.contains("flipped");
@@ -902,8 +906,8 @@
     const shrink = spotCard.animate([
       { transform: "none" },
       { transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})` },
-    ], { duration: 320, easing: "ease-in" });
-    spot.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, fill: "forwards" });
+    ], { duration: 320, easing: "ease-in", fill: "forwards" });
+    anims = [shrink, spot.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, fill: "forwards" })];
     await shrink.finished.catch(() => {});
     done();
   }
