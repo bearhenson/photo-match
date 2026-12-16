@@ -181,9 +181,19 @@
     refreshStart();
   }
 
-  /** Thumbnails of the photos, then `waiting` shimmering squares for
-   *  pictures still on their way. New ones pop in without redrawing the rest. */
-  function showThumbs(urls, waiting = 0) {
+  let thumbItems = [];         // what each thumbnail shows: { src, photo? }
+
+  /** Thumbnails of the pictures ({ src, photo? }), then `waiting` shimmering
+   *  squares for pictures still on their way. New ones pop in without
+   *  redrawing the rest. Each can be tapped for a closer look and its credits. */
+  function showThumbs(items, waiting = 0) {
+    thumbItems = items;
+    const urls = items.map((c) => c.src);
+    const hint = $("thumbHint");
+    hint.hidden = !items.length;
+    hint.textContent = items.some((c) => c.photo)
+      ? "👆 Tap a picture to see who took it"
+      : "👆 Tap a photo for a closer look";
     const key = urls.join(" ") + "+" + waiting;
     if (thumbs.dataset.key === key) return; // already showing these
     const growing = thumbs.dataset.urls && urls.join(" ").startsWith(thumbs.dataset.urls);
@@ -192,10 +202,14 @@
     const have = growing ? thumbs.querySelectorAll("img").length : 0;
     if (!growing) thumbs.innerHTML = "";
     thumbs.querySelectorAll(".wait").forEach((w) => w.remove());
-    urls.slice(have).forEach((u, i) => {
+    items.slice(have).forEach((c, i) => {
       const img = document.createElement("img");
-      img.src = u;
-      img.alt = "";
+      img.src = c.src;
+      img.alt = c.photo ? c.photo.title : "Your photo";
+      img.dataset.i = have + i;
+      img.tabIndex = 0;
+      img.setAttribute("role", "button");
+      img.referrerPolicy = "no-referrer";
       img.style.animationDelay = (growing ? 0 : i * 30) + "ms";
       thumbs.appendChild(img);
     });
@@ -370,7 +384,6 @@
     }
     // Then whatever's still missing (say, a group's site was down) from any.
     await fill(order, MAX_PHOTOS - chosen.length);
-    shuffle(chosen); // so a 6-pair game still gets some of each
     if (chosen.length < MAX_PHOTOS) throw new Error("pictures didn't load");
     chosen.forEach((c) => recent.add(c.photo.id));
     // Forget the oldest once most of the pictures have been seen.
@@ -384,7 +397,7 @@
     if (!prepared[name]) {
       const entry = { name, done: false, failed: false, loaded: [], started: Date.now(), justDone: false };
       prepared[name] = entry;
-      entry.promise = loadSet(name, (chosen) => { entry.loaded = chosen.map((c) => c.src); showProgress(); });
+      entry.promise = loadSet(name, (chosen) => { entry.loaded = chosen.slice(); showProgress(); });
       entry.promise.then(() => { entry.done = entry.justDone = true; }, () => { entry.failed = true; });
       entry.promise.catch(() => {}).then(() => {
         if (prepared[name] === entry && source === name && startScreen.classList.contains("active")) refreshStart();
@@ -444,7 +457,7 @@
     let n, status;
     if (mine) {
       n = photoURLs.length;
-      showThumbs(photoURLs);
+      showThumbs(photoURLs.map((src) => ({ src })));
       pickText.textContent = n ? "Pick different photos" : "Pick photos";
       status = n === 0 ? "Pick 6 to 12 photos to get started." : `${n} photo${n === 1 ? "" : "s"} ready.`;
     } else {
@@ -452,7 +465,7 @@
       const def = SOURCES[source];
       if (entry.done) {
         n = MAX_PHOTOS;
-        entry.promise.then((set) => { if (prepared[source] === entry) showThumbs(set.map((c) => c.src)); });
+        entry.promise.then((set) => { if (prepared[source] === entry) showThumbs(set); });
         // A little cheer the first time a set is shown, then the usual line.
         status = entry.justDone ? `${MESSAGES[source].done} ${def.intro}` : def.intro;
         entry.justDone = false;
@@ -629,7 +642,7 @@
     try {
       const set = await takeSet(name);
       gameSource = name;
-      cards = set.slice(0, pairs);
+      cards = shuffle([...set]).slice(0, pairs); // a mix, so 6 pairs still get some of each kind
       deal();
       prepare(name); // the next game's set, in the background
     } catch {
@@ -683,7 +696,7 @@
   }
 
   function flip(card) {
-    if (reviewing) { if (card.classList.contains("matched")) openSpot(card); return; }
+    if (reviewing) { if (card.classList.contains("matched")) openSpot(card, cards[Number(card.dataset.id)]); return; }
     if (lock || card === first || card.classList.contains("matched")) return;
     if (!timerId && matched < pairs) startTimer();
 
@@ -877,9 +890,8 @@
   }
 
   /** Lifts a tile off the board, enlarges it, and flips it to its credits. */
-  function openSpot(tile) {
-    if (spotTile) return;
-    const c = cards[Number(tile.dataset.id)];
+  function openSpot(tile, c) {
+    if (spotTile || !c) return;
     const img = $("spotImg");
     img.src = c.src;
     img.alt = c.photo ? c.photo.title : "Your photo";
@@ -911,7 +923,14 @@
     $("spotClose").focus({ preventScroll: true });
   }
 
-  /** Turns the card back to its photo and puts it back on the board. */
+  // Before the game, the thumbnails work the same way.
+  const openThumb = (img) => openSpot(img, thumbItems[Number(img.dataset.i)]);
+  thumbs.addEventListener("click", (e) => { if (e.target.matches("img")) openThumb(e.target); });
+  thumbs.addEventListener("keydown", (e) => {
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches("img")) { e.preventDefault(); openThumb(e.target); }
+  });
+
+  /** Turns the card back to its photo and puts it back where it came from. */
   async function closeSpot(now = false) {
     const tile = spotTile;
     if (!tile) return;

@@ -97,6 +97,11 @@ button { font-family: inherit; color: inherit; }
   min-height: 1.3em;
   color: var(--ink-soft);
 }
+.thumbs img { cursor: zoom-in; transition: scale 0.15s ease, box-shadow 0.15s ease; }
+.thumbs img:hover { scale: 1.06; box-shadow: 0 6px 12px rgba(120, 80, 140, 0.25); }
+.thumbs img:focus-visible { outline: 3px solid var(--lavender); outline-offset: 2px; }
+.thumb-hint { margin: 0 0 4px; font-size: 0.85rem; font-weight: 600; color: var(--ink-soft); }
+
 /* A picture still on its way */
 .thumbs .wait {
   aspect-ratio: 1;
