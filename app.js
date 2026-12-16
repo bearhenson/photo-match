@@ -1312,8 +1312,9 @@
   const soundVolume = $("soundVolume");
   const muteBtn = $("muteBtn");
   let sound = ["ocean", "rain", "birds", "tones", "lofi"].includes(safeGet("pm-sound")) ? safeGet("pm-sound") : "off";
-  let volume = Number(safeGet("pm-volume") ?? 0.5);
-  if (!(volume >= 0 && volume <= 1)) volume = 0.5;
+  // 0.8 to start: lower than that is hard to hear on laptop speakers.
+  let volume = Number(safeGet("pm-volume") ?? 0.8);
+  if (!(volume >= 0 && volume <= 1)) volume = 0.8;
   let muted = safeGet("pm-muted") === "1";
   let audio = null, audioReady = null, audioStop = null;
 
@@ -1329,6 +1330,9 @@
       // like music does. Only Safari has this; elsewhere it's skipped.
       try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
       const ctx = new AC();
+      // Start it now, inside the tap or pick that asked for sound: Safari
+      // won't let it start later, once the sound file has loaded.
+      ctx.resume().catch(() => {});
       await ctx.audioWorklet.addModule("zen-sound.js");
       const node = new AudioWorkletNode(ctx, "zen-sound", { numberOfInputs: 0, outputChannelCount: [2] });
       node.connect(ctx.destination);
@@ -1357,9 +1361,21 @@
     clearTimeout(audioStop);
     audioStop = null;
     const a = await ensureAudio();
+    showSoundNote(!a);
     if (!a || !soundWanted()) return;
     a.node.port.postMessage({ sound, volume });
     if (a.ctx.state !== "running") await a.ctx.resume().catch(() => {});
+  }
+
+  /** Says so when this browser can't play the sounds, instead of staying silent. */
+  function showSoundNote(cant) {
+    const note = $("soundNote");
+    note.hidden = !cant;
+    if (!cant) return;
+    // Browsers only allow the sound engine on https:// pages and on this computer's own (localhost) address.
+    note.textContent = window.isSecureContext
+      ? "🔇 This browser can't play the sounds. Try Safari, Chrome or Edge."
+      : "🔇 Sounds need a secure address. Open the game at its https:// address (or localhost on this computer).";
   }
 
   soundPick.addEventListener("change", () => {

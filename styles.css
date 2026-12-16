@@ -219,6 +219,7 @@ button { font-family: inherit; color: inherit; }
 
 /* Sound: a picker and a volume slider in one row */
 .sound { margin-top: 0; }
+.sound-note { margin: 6px 0 0; min-height: 0; font-size: 0.85rem; }
 .sound-controls { display: flex; align-items: center; gap: 12px; }
 .sound-controls select {
   flex: 1;

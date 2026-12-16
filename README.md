@@ -27,7 +27,7 @@ A memory match game made from your own photos, NASA's pictures, or calming natur
   - link buttons: **This photo & related images**, **More by** the photographer and **More calm lake photos** (or **This image at NASA**, **More from** that NASA source and **Learn more on Wikipedia**)
 
   Tap the card to flip between the photo and its credits; tap ✕, outside the card, or press Esc to put it back. Links open in a new tab, and Unsplash links carry Nature Frames' referral tags. With your own photos, the button reads **🔍 When and where?**.
-- **Calming sounds, with any kind of photos** (Sound, on the start screen): **🌊 Ocean waves**, **🌧️ Gentle rain**, **🐦 Birdsong**, **🎐 Soft tones** or **🎧 Lo-fi beats**, the same sounds as Nature Frames' Zen mode, with a volume slider. They're made in the browser as they play, so nothing is downloaded. The 🔊 button in the game bar mutes and unmutes. The sound pauses while the app is in the background and is remembered for next time; after opening the app, it starts with your first tap. On iPhone and iPad it plays even with the ring/silent switch on silent (like music does); use the 🔊 button or the volume buttons to quiet it.
+- **Calming sounds, with any kind of photos** (Sound, on the start screen): **🌊 Ocean waves**, **🌧️ Gentle rain**, **🐦 Birdsong**, **🎐 Soft tones** or **🎧 Lo-fi beats**, the same sounds as Nature Frames' Zen mode, with a volume slider. They're made in the browser as they play, so nothing is downloaded. Browsers only allow this on a secure page: the https:// address, or http://localhost on the computer running the game (not a local IP address such as http://192.168.…, where the start screen says so). The 🔊 button in the game bar mutes and unmutes. The sound pauses while the app is in the background and is remembered for next time; after opening the app, it starts with your first tap. On iPhone and iPad it plays even with the ring/silent switch on silent (like music does); use the 🔊 button or the volume buttons to quiet it.
 - NASA games have 🚀 card backs and Zen games 🌿 ones, in calmer colours.
 - Easy (6 pairs), Medium (8), Hard (12). If you saved more photos than a level needs, each game uses a random set.
 - Shows a move counter, a timer and your best score for each level (kept separately for your photos, NASA and Zen).
@@ -63,7 +63,7 @@ Then open http://localhost:8000 on the Mac.
 2. In Safari on the device, go to `http://<that-ip>:8000` (for example `http://192.168.1.23:8000`).
 3. If the Mac asks whether to allow incoming connections for Python, click Allow.
 
-Over a plain `http://` address the game works fully, but offline mode is off. For the full Home Screen app, use the GitHub Pages address below.
+Over a plain `http://` IP address the game works, but the calming sounds and offline mode are off (browsers allow them only on secure pages). For the full Home Screen app, use the GitHub Pages address below.
 
 ## Publish on GitHub Pages
 
