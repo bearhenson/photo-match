@@ -4,6 +4,9 @@ Changes players can see, newest first. Photo Match goes live from `main` with no
 
 ## 2026-12-17
 
+### Added
+- A check on pull requests that flags code changes without a CHANGELOG line (add the `no changelog` label for changes nobody will notice).
+
 ### Changed
 - NASA and Zen pictures now come from Pale Blue · Web's photo list, after the rename from Nature Frames · Web.
 
