@@ -1,0 +1,49 @@
+# Photo Match architecture
+
+How the game is put together, as of 17 December 2026. The README describes every feature and lists the files; this page is how the parts fit. Big choices and why we made them are in `docs/adr/`.
+
+## The big picture
+
+Photo Match is a static web app: plain HTML, CSS and JavaScript with no build step or framework, served by GitHub Pages from `main` at https://bearhenson.github.io/photo-match/. It has no server of its own. Your own photos stay in your browser; NASA and Zen pictures come from the photo list that Pale Blue · Web publishes.
+
+## The parts
+
+| Part | What it does |
+| --- | --- |
+| `index.html`, `styles.css` | The start screen, board, win card and the lifted photo card, with the flip animations and the portrait and landscape layouts |
+| `app.js` | Everything else: the game (dealing pairs, moves, timer, best scores), your photos (picking, cropping, Exif dates and places, IndexedDB), place names, loading NASA and Zen sets, credits cards and the sound controls |
+| `zen-sound.js` | The calming sounds, made in the browser as they play. An unchanged copy of Pale Blue · Web's `site/zen-sound.js` |
+| `sw.js`, `manifest.webmanifest`, `icons/` | Offline support and the home-screen app. Bump the version in `sw.js` with every change |
+
+## Where the pictures come from
+
+| Choice | Source | Stored where |
+| --- | --- | --- |
+| 🖼️ Mine | Photos picked on the device, cropped to squares and shrunk, with their Exif date and place | IndexedDB database `photo-match`, on this device only |
+| 🚀 NASA | The `nasa` and `nasa-unsplash` categories of Pale Blue · Web's `data/catalogue.json`, half from each | Loaded each game; not stored |
+| 🌿 Zen | The `zen-*` categories of the same list | Loaded each game; not stored |
+
+The list is fetched from https://bearhenson.github.io/pale-blue-web/data/catalogue.json, which a GitHub Action refreshes every 3 hours. Photo Match only reads it, so it needs no keys and makes no Unsplash API requests. A game's pictures are loaded before it starts, and any that fail are swapped for others.
+
+## What it keeps on the device
+
+- IndexedDB `photo-match`: your photos and their details.
+- `localStorage`, keys starting `pm-`: photo choice, pairs, best scores per level and source, sound, volume and mute, and place names already looked up (`pm-places`).
+
+## Outside services
+
+| Service | Used for | Key needed |
+| --- | --- | --- |
+| Pale Blue · Web's photo list | NASA and Zen sets | No |
+| Unsplash and NASA image files | The pictures themselves, hotlinked | No |
+| OpenStreetMap Nominatim | The place name for one of your photos, only when you open its card; only the map position is sent | No |
+| Apple Maps or Google Maps | Links on a card, opened only when tapped | No |
+
+## Dependencies on other projects
+
+- **Pale Blue · Web** owns the photo list. Renaming its categories (`nasa`, `nasa-unsplash`, `zen-*`) or photo fields breaks NASA and Zen games here, so the two change together.
+- `zen-sound.js` is copied from Pale Blue · Web. Copy it again when that one changes.
+
+## Hosting
+
+Tier 0: GitHub Pages from `main`.

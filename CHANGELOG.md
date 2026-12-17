@@ -1,0 +1,32 @@
+# Changelog
+
+Changes players can see, newest first. Photo Match goes live from `main` with no version numbers, so entries are grouped by the day they shipped, in the [Keep a Changelog](https://keepachangelog.com) style. When you ship a change players will notice, add a line under today's date (start the section if it isn't there).
+
+## 2026-12-17
+
+### Changed
+- NASA and Zen pictures now come from Pale Blue · Web's photo list, after the rename from Nature Frames · Web.
+
+## 2026-12-16
+
+### Added
+- NASA and Zen photos, with cheerful progress messages while they load.
+- After the game, flip the tiles to see who took each photo, with credits and links. The back shows the photo faintly, mirrored, and links to it on Unsplash.
+- Tap a start-screen thumbnail to see who took it before playing.
+- When and where your own photos were taken, with the place's name and address, and your other photos from the same day.
+- Calming sounds with any kind of photos, playing even with the iPhone's silent switch on.
+- NASA games are half from NASA's own sites.
+
+### Changed
+- Layouts fit phones, tablets and computers, upright or on their side.
+- The calming sounds are easier to hear, and the game says when they can't play.
+- Your own photos always flip over, and explain any missing date or place.
+
+### Fixed
+- Every tile can be looked at after the game, not just the first.
+- Start-screen thumbnails respond to taps on iPhone and iPad.
+
+## 2026-12-15
+
+### Added
+- First release: a memory match game with 6 to 12 of your own photos, saved only on your device, with Easy, Medium and Hard, a move counter, timer and best scores.
