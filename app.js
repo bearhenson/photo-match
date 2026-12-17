@@ -2,7 +2,7 @@
    or Zen's calming nature photos.
    Your own photos are resized on the device and kept in this browser's
    IndexedDB; nothing is ever uploaded. NASA and Zen pictures come from the
-   photo list that Nature Frames · Web publishes (no API keys, no API calls:
+   photo list that Pale Blue · Web publishes (no API keys, no API calls:
    only the image files are loaded, with credit to each photographer). */
 (() => {
   "use strict";
@@ -13,8 +13,8 @@
   const MISS_DELAY = 1000;     // ms before unmatched cards flip back
   const IMAGE_TIMEOUT = 15000; // ms to wait for one online picture
 
-  // Nature Frames · Web's photo list, rebuilt every 3 hours.
-  const CATALOGUE_URL = "https://bearhenson.github.io/nature-frames-web/data/catalogue.json";
+  // Pale Blue · Web's photo list, rebuilt every 3 hours.
+  const CATALOGUE_URL = "https://bearhenson.github.io/pale-blue-web/data/catalogue.json";
   const UTM = "utm_source=nature_frames&utm_medium=referral";
 
   // Where the pictures come from. "mine" is the photos picked on this device.
@@ -35,7 +35,7 @@
     zen: {
       name: "Zen photos",
       emoji: "🌿",
-      // Nature Frames' Zen mode: calm lakes, misty forests, ocean shores,
+      // Pale Blue's Zen mode: calm lakes, misty forests, ocean shores,
       // waterfalls, green meadows and mountain valleys.
       pick: (slug) => slug.startsWith("zen-"),
       keep: (p) => zenSuits(p.color),
@@ -415,7 +415,7 @@
     }
   }
 
-  // ---------- NASA and Zen pictures (from Nature Frames · Web) ----------
+  // ---------- NASA and Zen pictures (from Pale Blue · Web) ----------
   let cataloguePromise = null;
   const pools = {};            // source -> checked list of pictures
   const prepared = {};         // source -> { promise, done, failed } for the next game
@@ -437,7 +437,7 @@
   }
 
   /** False for a photo that isn't calming: very dark, or a loud red or
-   *  magenta (the same rule as Nature Frames' Zen mode). */
+   *  magenta (the same rule as Pale Blue's Zen mode). */
   function zenSuits(hex) {
     const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
     if (!m) return true;
@@ -1017,7 +1017,7 @@
   }
 
   // ---------- After the game: flip the tiles for their credits ----------
-  // Inspired by Nature Frames' credit: what it is, who took it, where, and
+  // Inspired by Pale Blue's credit: what it is, who took it, where, and
   // links to the photo, the photographer and more like it.
   const spot = $("spot");
   const spotCard = $("spotCard");
@@ -1052,7 +1052,7 @@
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
   }
 
-  /** The back of a lifted tile: a credit like Nature Frames' own. */
+  /** The back of a lifted tile: a credit like Pale Blue's own. */
   function renderInfo(p) {
     spotInfo.replaceChildren();
     const add = (tag, cls, ...content) => {
@@ -1305,8 +1305,8 @@
   $("reviewAgain").addEventListener("click", newGame);
 
   // ---------- Sound, with any kind of photos ----------
-  // The calming sounds from Nature Frames' Zen mode, made in the browser as
-  // they play (zen-sound.js, a copy of Nature Frames · Web's), so nothing is
+  // The calming sounds from Pale Blue's Zen mode, made in the browser as
+  // they play (zen-sound.js, a copy of Pale Blue · Web's), so nothing is
   // downloaded or streamed. Browsers only start sound after a tap or click.
   const soundPick = $("soundPick");
   const soundVolume = $("soundVolume");
