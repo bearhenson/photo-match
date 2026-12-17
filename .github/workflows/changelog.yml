@@ -1,0 +1,44 @@
+# Flags a pull request that changes code without adding a line to CHANGELOG.md.
+# Changes to Markdown files, docs/, .github/, .gitignore and LICENSE don't count as code.
+# For a code change nobody will notice (a refactor, a test), add the "no changelog" label.
+name: Changelog
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  changelog:
+    name: CHANGELOG updated
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check that code changes come with a CHANGELOG line
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          SKIP: ${{ contains(github.event.pull_request.labels.*.name, 'no changelog') }}
+        run: |
+          set -euo pipefail
+          files=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100" --paginate --jq '.[].filename')
+          if printf '%s\n' "$files" | grep -qx 'CHANGELOG.md'; then
+            echo "CHANGELOG.md is updated."
+            exit 0
+          fi
+          code=$(printf '%s\n' "$files" | grep -Ev '(\.md$|^docs/|^\.github/|^\.gitignore$|^LICENSE)' || true)
+          if [ -z "$code" ]; then
+            echo "Only docs changed, so no CHANGELOG line is needed."
+            exit 0
+          fi
+          if [ "$SKIP" = "true" ]; then
+            echo "::notice::Code changed without a CHANGELOG line; allowed by the 'no changelog' label."
+            exit 0
+          fi
+          echo "::error::This pull request changes code but not CHANGELOG.md. Add a line under today's date for anything people will notice, or add the 'no changelog' label if nobody will."
+          echo "Code files changed:"
+          printf '%s\n' "$code" | sed 's/^/  /'
+          exit 1
