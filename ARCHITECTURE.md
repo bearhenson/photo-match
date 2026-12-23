@@ -11,7 +11,9 @@ Photo Match is a static web app: plain HTML, CSS and JavaScript with no build st
 | Part | What it does |
 | --- | --- |
 | `index.html`, `styles.css` | The start screen, board, full-screen finale, win card and the lifted photo card, with the flip animations and the portrait and landscape layouts |
-| `app.js` | Everything else: the game (dealing pairs, moves, timer, best scores), the finale (the last match's photo, its slow drift and its words), your photos (picking, cropping, Exif dates and places, IndexedDB), place names, loading NASA and Zen sets, credits cards and the sound controls |
+| `app.js` | Everything else: the game (dealing pairs, moves, timer, best scores), the finale (the last match's photo, its slow drift and its words), your photos (picking, cropping, Exif dates and places, IndexedDB), place names, loading NASA and Zen sets, credits cards, the sound controls, and opening solitaire with the round's pictures |
+| `solitaire-engine.js` | The rules of Klondike solitaire: the deal, legal moves, score, undo, hints and finishing. No page or pictures, so it's tested on its own (`tests/`, run with `node --test`) |
+| `solitaire.js`, `solitaire.css` | The deck designer and the table: layout, taps and drags, the clock and the win. `app.js` calls `Solitaire.open()` with the pictures and their credits; nothing in these files knows about Photo Match |
 | `zen-sound.js` | The calming sounds, made in the browser as they play. An unchanged copy of Pale Blue · Web's `site/zen-sound.js` |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline support and the home-screen app. Bump the version in `sw.js` with every change |
 
@@ -29,6 +31,7 @@ The list is fetched from https://bearhenson.github.io/pale-blue-web/data/catalog
 
 - IndexedDB `photo-match`: your photos and their details.
 - `localStorage`, keys starting `pm-`: photo choice, pairs, best scores per level and source, sound, volume and mute, and place names already looked up (`pm-places`).
+- `localStorage`, keys starting `solitaire-`: photos on the picture cards or every card, and turning 1 card or 3. The deck's pictures and the game itself aren't saved.
 
 ## Outside services
 

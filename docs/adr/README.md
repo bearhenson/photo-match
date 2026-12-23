@@ -6,6 +6,7 @@ Short notes on the big choices in Photo Match: what we decided, why, and what it
 | --- | --- | --- |
 | 0001 | `0001-own-photos-stay-on-device.md`: your own photos stay on the device | Accepted |
 | 0002 | `0002-read-pale-blue-photo-list.md`: NASA and Zen pictures come from Pale Blue · Web's photo list | Accepted |
+| 0003 | `0003-solitaire-stands-alone.md`: solitaire stands apart from Photo Match, so other projects can use it | Accepted |
 
 ## Writing a new one
 
