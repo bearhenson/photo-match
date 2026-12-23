@@ -1569,6 +1569,34 @@
   $("reviewBtn").addEventListener("click", startReview);
   $("reviewAgain").addEventListener("click", newGame);
 
+  // ---------- The prize: solitaire, on a deck made from this round's pictures ----------
+  // The table itself is solitaire.js, which knows nothing about this game.
+  function openSolitaire() {
+    // The finale's photo leads, so it starts out on the card backs.
+    const last = finaleBig?.id ?? 0;
+    const photos = [cards[last], ...cards.filter((_, i) => i !== last)].map((c) => ({
+      src: c.src,
+      title: c.photo ? c.photo.title : "",
+      credit: c.photo && creditLine(c.photo),
+    }));
+    const fromReview = win.hidden;
+    win.hidden = true;
+    gameScreen.inert = true;
+    Solitaire.open({
+      photos,
+      theme: gameSource,
+      tools: [tableMuteBtn],
+      closeLabel: "Back to Photo Match",
+      onClose() {
+        gameScreen.inert = false;
+        win.hidden = fromReview;
+        $(fromReview ? "reviewSolitaire" : "solitaireBtn").focus({ preventScroll: true });
+      },
+    });
+  }
+  $("solitaireBtn").addEventListener("click", openSolitaire);
+  $("reviewSolitaire").addEventListener("click", openSolitaire);
+
   // ---------- Sound, with any kind of photos ----------
   // The calming sounds from Pale Blue's Zen mode, made in the browser as
   // they play (zen-sound.js, a copy of Pale Blue · Web's), so nothing is
@@ -1576,6 +1604,9 @@
   const soundPick = $("soundPick");
   const soundVolume = $("soundVolume");
   const muteBtn = $("muteBtn");
+  const tableMuteBtn = document.createElement("button"); // the same button, for the solitaire table
+  tableMuteBtn.type = "button";
+  tableMuteBtn.className = "sol-round";
   let sound = ["ocean", "rain", "birds", "tones", "lofi"].includes(safeGet("pm-sound")) ? safeGet("pm-sound") : "off";
   // 0.8 to start: lower than that is hard to hear on laptop speakers.
   let volume = Number(safeGet("pm-volume") ?? 0.8);
@@ -1611,10 +1642,12 @@
     soundPick.value = sound;
     soundVolume.value = volume;
     soundVolume.closest(".sound-controls").classList.toggle("off", sound === "off");
-    muteBtn.hidden = sound === "off";
-    muteBtn.textContent = muted ? "🔇" : "🔊";
-    muteBtn.classList.toggle("muted", muted);
-    muteBtn.setAttribute("aria-label", muted ? "Turn the sound on" : "Mute");
+    for (const b of [muteBtn, tableMuteBtn]) {
+      b.hidden = sound === "off";
+      b.textContent = muted ? "🔇" : "🔊";
+      b.classList.toggle("muted", muted);
+      b.setAttribute("aria-label", muted ? "Turn the sound on" : "Mute");
+    }
     if (!soundWanted()) {
       // Fade out gently, then let the device rest.
       if (audio && !audioStop) {
@@ -1655,11 +1688,13 @@
     safeSet("pm-volume", String(volume));
     updateSound();
   });
-  muteBtn.addEventListener("click", () => {
-    muted = !muted;
-    safeSet("pm-muted", muted ? "1" : "0");
-    updateSound();
-  });
+  for (const b of [muteBtn, tableMuteBtn]) {
+    b.addEventListener("click", () => {
+      muted = !muted;
+      safeSet("pm-muted", muted ? "1" : "0");
+      updateSound();
+    });
+  }
   // Quiet while the app is in the background; back when it returns.
   document.addEventListener("visibilitychange", updateSound);
   // The first tap or key after opening lets a chosen sound start.

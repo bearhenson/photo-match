@@ -17,6 +17,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
 
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="solitaire.css">
 </head>
 <body>
   <!-- START SCREEN -->
@@ -93,6 +94,7 @@
     <p id="credit" class="credit" aria-live="polite"></p>
     <div id="reviewBar" class="review-bar" hidden>
       <span id="reviewHint">👆 Tap a photo to flip it and see who took it</span>
+      <button type="button" id="reviewSolitaire" class="btn btn-secondary btn-small">🃏 Solitaire</button>
       <button type="button" id="reviewAgain" class="btn btn-primary btn-small">Play again</button>
     </div>
   </section>
@@ -124,6 +126,7 @@
       </div>
       <div class="win-actions">
       <button type="button" id="againBtn" class="btn btn-primary">Play again</button>
+      <button type="button" id="solitaireBtn" class="btn btn-prize"><span aria-hidden="true">🃏</span><span>Play solitaire<small>with a deck made from these photos</small></span></button>
       <button type="button" id="reviewBtn" class="btn btn-secondary btn-review">🔍 See who took them</button>
       <button type="button" id="winHomeBtn" class="btn btn-link">Change photos or difficulty</button>
       </div>
@@ -150,6 +153,8 @@
     </div>
   </div>
 
+  <script src="solitaire-engine.js"></script>
+  <script src="solitaire.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

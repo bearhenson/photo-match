@@ -6,6 +6,7 @@ Changes players can see, newest first. Photo Match goes live from `main` with no
 
 ### Added
 - The finale: your last match opens into one full-screen photo with its story, and your score comes after. NASA pictures say what they show, Zen photos their place or a quiet line, and your own photos when and where they were taken.
+- Your prize for finishing a round: solitaire, with a deck made from that round's photos. Choose the card backs, put photos on the picture cards or on all 52, and turn over 1 card or 3. It has undo, hints, a score and a timer.
 
 ### Changed
 - Your own photos are also kept whole, not only as squares, so they fill the screen in the finale. They still stay on your device. Photos picked before today need picking again for this.
