@@ -1,6 +1,6 @@
 # Photo Match architecture
 
-How the game is put together, as of 17 December 2026. The README describes every feature and lists the files; this page is how the parts fit. Big choices and why we made them are in `docs/adr/`.
+How the game is put together, as of 23 December 2026. The README describes every feature and lists the files; this page is how the parts fit. Big choices and why we made them are in `docs/adr/`.
 
 ## The big picture
 
@@ -10,8 +10,8 @@ Photo Match is a static web app: plain HTML, CSS and JavaScript with no build st
 
 | Part | What it does |
 | --- | --- |
-| `index.html`, `styles.css` | The start screen, board, win card and the lifted photo card, with the flip animations and the portrait and landscape layouts |
-| `app.js` | Everything else: the game (dealing pairs, moves, timer, best scores), your photos (picking, cropping, Exif dates and places, IndexedDB), place names, loading NASA and Zen sets, credits cards and the sound controls |
+| `index.html`, `styles.css` | The start screen, board, full-screen finale, win card and the lifted photo card, with the flip animations and the portrait and landscape layouts |
+| `app.js` | Everything else: the game (dealing pairs, moves, timer, best scores), the finale (the last match's photo, its slow drift and its words), your photos (picking, cropping, Exif dates and places, IndexedDB), place names, loading NASA and Zen sets, credits cards and the sound controls |
 | `zen-sound.js` | The calming sounds, made in the browser as they play. An unchanged copy of Pale Blue · Web's `site/zen-sound.js` |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline support and the home-screen app. Bump the version in `sw.js` with every change |
 
@@ -19,11 +19,11 @@ Photo Match is a static web app: plain HTML, CSS and JavaScript with no build st
 
 | Choice | Source | Stored where |
 | --- | --- | --- |
-| 🖼️ Mine | Photos picked on the device, cropped to squares and shrunk, with their Exif date and place | IndexedDB database `photo-match`, on this device only |
+| 🖼️ Mine | Photos picked on the device, shrunk to a square for the tiles and a whole copy (up to 1600 pixels) for the finale, with their Exif date and place | IndexedDB database `photo-match`, on this device only |
 | 🚀 NASA | The `nasa` and `nasa-unsplash` categories of Pale Blue · Web's `data/catalogue.json`, half from each | Loaded each game; not stored |
 | 🌿 Zen | The `zen-*` categories of the same list | Loaded each game; not stored |
 
-The list is fetched from https://bearhenson.github.io/pale-blue-web/data/catalogue.json, which a GitHub Action refreshes every 3 hours. Photo Match only reads it, so it needs no keys and makes no Unsplash API requests. A game's pictures are loaded before it starts, and any that fail are swapped for others.
+The list is fetched from https://bearhenson.github.io/pale-blue-web/data/catalogue.json, which a GitHub Action refreshes every 3 hours. Photo Match only reads it, so it needs no keys and makes no Unsplash API requests. A game's pictures are loaded before it starts, and any that fail are swapped for others. The finale's larger copy loads once only the last pair is left, while it's still face down; if it's late, the small one shows first.
 
 ## What it keeps on the device
 
@@ -36,7 +36,7 @@ The list is fetched from https://bearhenson.github.io/pale-blue-web/data/catalog
 | --- | --- | --- |
 | Pale Blue · Web's photo list | NASA and Zen sets | No |
 | Unsplash and NASA image files | The pictures themselves, hotlinked | No |
-| OpenStreetMap Nominatim | The place name for one of your photos, only when you open its card; only the map position is sent | No |
+| OpenStreetMap Nominatim | The place name for one of your photos, only when you open its card or tap "Where was this?" in the finale; only the map position is sent | No |
 | Apple Maps or Google Maps | Links on a card, opened only when tapped | No |
 
 ## Dependencies on other projects

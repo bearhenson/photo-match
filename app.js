@@ -10,6 +10,7 @@
   const MIN_PHOTOS = 6;
   const MAX_PHOTOS = 12;
   const PHOTO_SIZE = 640;      // square px stored per photo
+  const LARGE_SIZE = 1600;     // longest side of the whole photo kept for the finale
   const MISS_DELAY = 1000;     // ms before unmatched cards flip back
   const IMAGE_TIMEOUT = 15000; // ms to wait for one online picture
 
@@ -100,7 +101,8 @@
   const win = $("win");
   const loading = $("loading");
 
-  // Your own photos: { src (object URL), info }. `info` is when and where the
+  // Your own photos: { src (object URL), large, info }. `large` is the whole
+  // photo for the finale (missing for photos saved before it existed). `info` is when and where the
   // photo was taken, read from it when picked ({ taken?, lat?, lng? }), null
   // when the photo didn't say, or undefined for photos saved before this
   // existed.
@@ -127,7 +129,7 @@
       const tx = db.transaction(STORE, "readwrite");
       const store = tx.objectStore(STORE);
       store.clear();
-      items.forEach(({ blob, info }, i) => store.put({ id: i, blob, info: info || null }));
+      items.forEach(({ blob, large, info }, i) => store.put({ id: i, blob, large, info: info || null }));
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error);
@@ -143,7 +145,7 @@
       req.onerror = () => reject(req.error);
     });
     db.close();
-    return rows.sort((a, b) => a.id - b.id).map((r) => ({ blob: r.blob, info: r.info }));
+    return rows.sort((a, b) => a.id - b.id).map((r) => ({ blob: r.blob, large: r.large, info: r.info }));
   }
 
   function safeGet(key) {
@@ -164,25 +166,40 @@
     });
   }
 
-  // Center-crop to a square and shrink, so storage stays small and cards look tidy.
-  async function makeSquare(file) {
+  function drawJPEG(img, sx, sy, sw, sh, w, h) {
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+    return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+  }
+
+  // Two shrunken copies, so storage stays small: a center-cropped square for
+  // the cards, and the whole photo for the finale.
+  async function makeCopies(file) {
     const img = await fileToImage(file);
     const side = Math.min(img.naturalWidth, img.naturalHeight);
     const sx = (img.naturalWidth - side) / 2;
     const sy = (img.naturalHeight - side) / 2;
     const out = Math.min(PHOTO_SIZE, side);
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = out;
-    const ctx = canvas.getContext("2d");
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(img, sx, sy, side, side, 0, 0, out, out);
-    return new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    const blob = await drawJPEG(img, sx, sy, side, side, out, out);
+    const { naturalWidth: w, naturalHeight: h } = img;
+    const k = Math.min(1, LARGE_SIZE / Math.max(w, h));
+    const large = await drawJPEG(img, 0, 0, w, h, Math.round(w * k), Math.round(h * k));
+    return { blob, large };
   }
 
   function setPhotos(items) {
-    myPhotos.forEach((p) => URL.revokeObjectURL(p.src));
+    myPhotos.forEach((p) => {
+      URL.revokeObjectURL(p.src);
+      if (p.large) URL.revokeObjectURL(p.large);
+    });
     myPhotos = items.map((it) => (it instanceof Blob ? { blob: it } : it))
-      .map(({ blob, info }) => ({ src: URL.createObjectURL(blob), info }));
+      .map(({ blob, large, info }) => ({
+        src: URL.createObjectURL(blob), large: large && URL.createObjectURL(large), info,
+      }));
     refreshStart();
   }
 
@@ -722,15 +739,16 @@
     try {
       // Each photo's date and place are read before it's shrunk.
       const results = await Promise.allSettled(files.map(async (f) => {
-        const [blob, info] = await Promise.all([makeSquare(f), readPhotoInfo(f).catch(() => null).then((info) => withFileDate(info, f))]);
-        return blob && { blob, info };
+        const [{ blob, large }, info] = await Promise.all([makeCopies(f), readPhotoInfo(f).catch(() => null).then((info) => withFileDate(info, f))]);
+        return blob && { blob, large, info };
       }));
       const items = results.filter((r) => r.status === "fulfilled" && r.value).map((r) => r.value);
       if (items.length < MIN_PHOTOS) {
         refreshStart(`Only ${items.length} of those photos could be opened. Please try others.`, true);
         return;
       }
-      await savePhotos(items).catch(() => {
+      // Short of space? The finale can do without its larger copies.
+      await savePhotos(items).catch(() => savePhotos(items.map(({ blob, info }) => ({ blob, info })))).catch(() => {
         note = "Couldn't save photos on this device, but you can still play now.";
       });
       setPhotos(items);
@@ -845,11 +863,12 @@
   async function newGame() {
     if (dealing) return;
     stopTimer();
+    cancelFinale();
     win.hidden = true;
     if (source === "mine") {
       gameSource = "mine";
       // Choose a fresh random set of photos each game when there are spares.
-      cards = shuffle(myPhotos.map((p) => ({ src: p.src, mine: p.info || {} }))).slice(0, pairs);
+      cards = shuffle(myPhotos.map((p) => ({ src: p.src, large: p.large, mine: p.info || {} }))).slice(0, pairs);
       deal();
       return;
     }
@@ -932,7 +951,8 @@
       first = second = null;
       matched++;
       if (navigator.vibrate) navigator.vibrate(30);
-      if (matched === pairs) finish();
+      if (matched === pairs - 1) readyFinale(); // only one pair left: we know which it'll be
+      if (matched === pairs) finish(card);
     } else {
       lock = true;
       const a = first, b = second;
@@ -949,7 +969,7 @@
     }
   }
 
-  function finish() {
+  function finish(lastTile) {
     const elapsed = Date.now() - startTime;
     stopTimer();
     timeEl.textContent = fmt(elapsed);
@@ -973,10 +993,13 @@
     $("reviewBtn").textContent = gameSource !== "mine" ? "🔍 See who took them"
       : "🔍 When and where?";
 
-    setTimeout(() => {
-      win.hidden = false;
-      launchConfetti();
-    }, 700);
+    openFinale(lastTile);
+  }
+
+  function showWin() {
+    win.hidden = false;
+    launchConfetti();
+    $("againBtn").focus({ preventScroll: true });
   }
 
   function launchConfetti() {
@@ -1015,6 +1038,248 @@
     board.style.setProperty("--gap", gap + "px");
     board.style.gridTemplateColumns = `repeat(${best.cols}, ${size}px)`;
   }
+
+  // ---------- The finale: the last match opens into one photo and its story ----------
+  // The photo opens out from its tile to fill the screen and drifts slowly,
+  // then its words fade in. The score waits until you're ready for it.
+  const finale = $("finale");
+  const finaleScene = $("finaleScene");
+  const finaleWords = $("finaleWords");
+  const finaleText = $("finaleText");
+  const FINALE_PAUSE = 700;    // ms to enjoy the match before the photo opens
+  const FINALE_PATIENCE = 1500; // ms more to wait for the large copy
+  const FINALE_OPEN = 1500;    // ms for the photo to open out
+  let finaleRun = 0;           // goes up to call off a finale on its way
+  let finaleBig = null;        // { id, promise } for the last pair's large copy
+  let finaleTimer = null;
+
+  // A quiet line for Zen photos, which come without a story of their own.
+  const ZEN_LINES = {
+    "zen-calm-lake": "Still water. Take one slow breath with it.",
+    "zen-misty-forest": "Somewhere in here, it's very quiet.",
+    "zen-ocean-shore": "In with the wave. Out with the wave.",
+    "zen-waterfall": "Let the water do all the rushing.",
+    "zen-green-meadow": "Nowhere to be. Just grass and sky.",
+    "zen-mountain-valley": "Take in the long view.",
+  };
+
+  /** The files to try for a full screen, best first. */
+  function finaleImages(c) {
+    if (!c.photo) return c.large ? [c.large] : [];
+    const p = c.photo;
+    if (p.source !== "nasa") {
+      const need = Math.max(innerWidth, innerHeight) * (window.devicePixelRatio || 1);
+      const size = Math.min(2400, Math.ceil(need / 400) * 400);
+      const sep = p.raw.includes("?") ? "&" : "?";
+      return [`${p.raw}${sep}w=${size}&h=${size}&fit=max&q=80&auto=format`];
+    }
+    // As on the cards, the enormous originals are never used.
+    if (p.kind === "library") {
+      return ["large", "medium"].map((s) => p.raw.replace(/~(large|orig)\.jpg$/, `~${s}.jpg`))
+        .filter((u) => isNASA(u) && !/~orig\.jpg$/.test(u));
+    }
+    return (p.kind === "apod" && p.fallback ? [p.fallback] : [p.raw]).filter(isNASA);
+  }
+
+  /** Starts loading the last pair's large copy while it's still face down. */
+  function readyFinale() {
+    const tile = board.querySelector(".card:not(.matched)");
+    const id = Number(tile.dataset.id);
+    finaleBig = { id, promise: loadImage(finaleImages(cards[id])).catch(() => null) };
+  }
+
+  function cancelFinale() {
+    finaleRun++;
+    clearTimeout(finaleTimer);
+    finale.hidden = true;
+    finaleScene.replaceChildren();
+    gameScreen.inert = false;
+  }
+
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function openFinale(tile) {
+    const run = ++finaleRun;
+    const c = cards[Number(tile.dataset.id)];
+    const big = finaleBig.promise;
+    await wait(FINALE_PAUSE);
+    const url = await Promise.race([big, wait(FINALE_PATIENCE)]);
+    if (run !== finaleRun) return;
+
+    renderFinale(c);
+    finaleWords.classList.remove("shown");
+    finale.hidden = false;
+    gameScreen.inert = true;
+    const calm = reduceMotion();
+    // Open out from the tile that was just matched.
+    const t = tile.getBoundingClientRect();
+    const inset = [t.top, innerWidth - t.right, innerHeight - t.bottom, t.left].map((n) => `${Math.max(0, n)}px`).join(" ");
+    const open = calm
+      ? finaleScene.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: "backwards" })
+      : finaleScene.animate([
+        { clipPath: `inset(${inset} round 18px)`, opacity: 0 },
+        { clipPath: `inset(${inset} round 18px)`, opacity: 1, offset: 0.16 },
+        { clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1 },
+      ], { duration: FINALE_OPEN, easing: "cubic-bezier(.6,0,.2,1)", fill: "backwards" });
+    await addFinalePhoto(c, url || c.src, run);
+    if (run !== finaleRun) return;
+    // Still on its way? Fade the large copy in over the small one when it comes.
+    if (!url) big.then((late) => { if (late && run === finaleRun) addFinalePhoto(c, late, run); });
+    await open.finished.catch(() => {});
+    finaleTimer = setTimeout(() => showFinaleWords(true), calm ? 0 : 500);
+  }
+
+  /** Puts the photo on the screen, over a blurred copy of itself. */
+  async function addFinalePhoto(c, url, run) {
+    const [back, img] = ["finale-back", "finale-photo"].map((cls) => {
+      const el = document.createElement("img");
+      el.className = cls;
+      el.referrerPolicy = "no-referrer";
+      el.alt = "";
+      return el;
+    });
+    img.alt = c.photo ? c.photo.title : "Your photo";
+    if (c.photo?.kind === "epic") img.dataset.whole = "1"; // never crop the whole Earth
+    back.src = c.src;
+    img.src = url;
+    if (c.photo?.kind === "epic") back.style.visibility = "hidden"; // black space around it
+    await img.decode().catch(() => {});
+    if (run !== finaleRun) return;
+    const before = [...finaleScene.children];
+    finaleScene.append(back, img);
+    driftFinale(img);
+    if (before.length) {
+      const fades = [back, img].map((el) => el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900 }));
+      await fades[0].finished.catch(() => {});
+      before.forEach((el) => el.remove());
+    }
+  }
+
+  /** Sizes the photo to fill the screen and sets it drifting. A photo wider
+   *  than the screen opens on its middle, pans to each side, then settles back. One
+   *  that would lose too much, or look blurry, is shown whole instead. */
+  function driftFinale(img) {
+    const W = finaleScene.clientWidth, H = finaleScene.clientHeight;
+    const w = img.naturalWidth || 1, h = img.naturalHeight || 1;
+    const fill = Math.max(W / w, H / h);
+    const tall = H / (h * fill);  // how much of the height would show
+    const whole = tall < 0.65 || fill > 2 || !!img.dataset.whole;
+    const k = whole ? Math.min(W / w, H / h) : fill;
+    const iw = w * k, ih = h * k;
+    Object.assign(img.style, {
+      width: `${iw}px`, height: `${ih}px`, left: `${(W - iw) / 2}px`, top: `${(H - ih) * (whole && H > W ? 0.15 : 0.5)}px`, // whole photos sit above the words
+    });
+    img.classList.toggle("whole", whole);
+    img.getAnimations().filter((a) => a.id === "drift").forEach((a) => a.cancel());
+    if (reduceMotion()) return;
+    const x = Math.max(0, iw - W) * 0.46, y = Math.max(0, ih - H) * 0.46;
+    const pans = Math.max(x, y) > 40;
+    const frames = pans
+      ? [{ transform: "none" }, { transform: `translate(${x}px, ${y}px)`, offset: 0.28 }, { transform: `translate(${-x}px, ${-y}px)`, offset: 0.76 }, { transform: "none" }]
+      : whole ? [{ transform: "scale(.95)" }, { transform: "none" }]
+        : [{ transform: "none" }, { transform: "scale(1.09)" }];
+    img.animate(frames, { id: "drift", duration: pans ? 40000 : 20000, easing: "ease-in-out", fill: "both" });
+  }
+
+  /** The words: what it is, a headline, its story, and who to thank. */
+  function renderFinale(c) {
+    finaleText.replaceChildren();
+    const add = (tag, cls, ...content) => {
+      const el = document.createElement(tag);
+      if (cls) el.className = cls;
+      el.append(...content);
+      finaleText.appendChild(el);
+      return el;
+    };
+    const headline = (text) => { add("h2", "", text).id = "finaleTitle"; };
+
+    if (c.photo) {
+      const p = c.photo;
+      const nasa = p.source === "nasa";
+      const zen = p.cat?.slug?.startsWith("zen-");
+      add("div", "kicker", zen ? `🌿 ${p.cat.title || "Zen"}` : "🚀 NASA");
+      const story = zen ? ZEN_LINES[p.cat.slug] : p.about;
+      // Unsplash titles only describe the picture ("Green trees near water"),
+      // so a Zen photo leads with its place or its quiet line instead.
+      const head = (zen && (p.location?.name || story)) || p.title;
+      headline(head);
+      if (story && story !== head) add("p", "story", story);
+      if (p.location && !zen) add("p", "", "📍 ", link(p.location.name, mapsURL(p.location)));
+      if (nasa) add("p", "byline", `Image: ${p.name} · `, link(p.via, p.page));
+      else add("p", "byline", "Photo by ", link(p.name, withUTM(p.profile)), " on ", link("Unsplash", withUTM(p.page)));
+      return;
+    }
+
+    const info = c.mine;
+    add("div", "kicker", "🖼️ Your photo");
+    const stamp = info.taken || info.fileDate;
+    if (stamp) {
+      const when = takenDate(stamp);
+      const date = when.toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+      const ago = howLongAgo(when);
+      headline(ago ? ago[0].toUpperCase() + ago.slice(1) : date);
+      if (ago) add("p", "story", info.taken ? date : `${date} (the file's date)`);
+    } else {
+      headline("Remember this one?");
+    }
+    if (info.lat == null) return;
+
+    // A name found before shows straight away. Otherwise it's looked up only
+    // when asked for, since that sends the spot's position to OpenStreetMap.
+    const row = add("p", "place");
+    const named = (place) => {
+      row.replaceChildren("📍 ", link(place ? place.name : "See where it was taken", placeURL(info.lat, info.lng, place?.name)));
+      if (place?.address) row.append(` · ${place.address}`);
+      if (place) add("p", "byline", "Place name © ", link("OpenStreetMap", "https://www.openstreetmap.org/copyright"));
+    };
+    const known = cachedPlaces()[placeKey(info.lat, info.lng)];
+    if (known) return named(known);
+    const ask = document.createElement("button");
+    ask.type = "button";
+    ask.className = "finale-look";
+    ask.textContent = "📍 Where was this?";
+    ask.addEventListener("click", () => {
+      const run = finaleRun;
+      ask.disabled = true;
+      ask.textContent = "📍 Finding the place…";
+      const found = (place) => {
+        if (run !== finaleRun) return;
+        named(place);
+        row.querySelector("a").focus({ preventScroll: true });
+      };
+      placeName(info.lat, info.lng).then(found, () => found(null));
+    });
+    row.appendChild(ask);
+  }
+
+  function showFinaleWords(on) {
+    clearTimeout(finaleTimer);
+    finaleWords.classList.toggle("shown", on);
+    if (on) $("finaleNext").focus({ preventScroll: true });
+  }
+
+  /** Fades the photo away to the score. */
+  function closeFinale() {
+    if (finale.hidden) return;
+    const run = ++finaleRun;
+    clearTimeout(finaleTimer);
+    showWin();
+    finale.animate([{ opacity: 1 }, { opacity: 0 }], { duration: reduceMotion() ? 0 : 500, easing: "ease-in" })
+      .finished.catch(() => {}).then(() => { if (run === finaleRun) cancelFinale(); });
+  }
+
+  $("finaleNext").addEventListener("click", closeFinale);
+  $("finaleLook").addEventListener("click", () => showFinaleWords(false));
+  finale.addEventListener("click", (e) => {
+    // A tap on the photo hides the words, or brings them back.
+    if (e.target.closest("a, button, .finale-text")) return;
+    showFinaleWords(!finaleWords.classList.contains("shown"));
+  });
+  document.addEventListener("keydown", (e) => {
+    if (finale.hidden) return;
+    if (e.key === "Escape") closeFinale();
+    else if (!finaleWords.classList.contains("shown")) { e.preventDefault(); showFinaleWords(true); }
+  });
 
   // ---------- After the game: flip the tiles for their credits ----------
   // Inspired by Pale Blue's credit: what it is, who took it, where, and
@@ -1419,12 +1684,15 @@
   });
   $("restartBtn").addEventListener("click", newGame);
   $("againBtn").addEventListener("click", newGame);
-  const goHome = () => { stopTimer(); win.hidden = true; endReview(); show(startScreen); refreshStart(); };
+  const goHome = () => { stopTimer(); cancelFinale(); win.hidden = true; endReview(); show(startScreen); refreshStart(); };
   $("homeBtn").addEventListener("click", goHome);
   $("winHomeBtn").addEventListener("click", goHome);
 
   let resizeTimer;
-  const onResize = () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(layoutBoard, 80); };
+  const onResize = () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => {
+    layoutBoard();
+    finaleScene.querySelectorAll(".finale-photo").forEach(driftFinale);
+  }, 80); };
   window.addEventListener("resize", onResize);
   window.addEventListener("orientationchange", onResize);
 
