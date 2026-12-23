@@ -1,0 +1,270 @@
+/* The solitaire table and its deck designer (solitaire.js). Every size on a
+   card comes from --w, the card's width, so a card looks the same anywhere. */
+.solitaire {
+  --felt-1: #3B8573;
+  --felt-2: #1F5247;
+  --sol-ink: #2C2433;
+  --sol-soft: #6E6078;
+  --sol-red: #CF2B4C;
+  --sol-gold: #FFD166;
+  --sol-action: #FF7A85;
+  --w: 60px;
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+  overflow: hidden;
+  color: #fff;
+  background: radial-gradient(ellipse at 50% 20%, var(--felt-1), var(--felt-2));
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.solitaire[data-theme="nasa"] { --felt-1: #434C9A; --felt-2: #1A1C48; }
+.solitaire[data-theme="zen"] { --felt-1: #4E9384; --felt-2: #28564F; }
+.solitaire *, .solitaire *::before { box-sizing: border-box; }
+.solitaire h2, .solitaire h3, .solitaire p { margin: 0; }
+.solitaire :focus-visible { outline: 3px solid var(--sol-gold); outline-offset: 2px; }
+.solitaire h2:focus { outline: none; }
+
+/* ---------- A card ---------- */
+.sol-face, .sol-back {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--w) * 0.09);
+  background: #fff;
+  overflow: hidden;
+  box-shadow: 0 0 0 0.5px rgba(30, 20, 40, 0.35), 0 1px 3px rgba(10, 10, 30, 0.35);
+}
+.sol-face { color: var(--sol-ink); display: flex; flex-direction: column; padding: calc(var(--w) * 0.045); }
+.sol-face.red { color: var(--sol-red); }
+.sol-corner {
+  flex: none;
+  height: calc(var(--w) * 0.31);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 calc(var(--w) * 0.04);
+}
+.sol-corner b { font-size: calc(var(--w) * 0.34); line-height: 1; font-weight: 800; letter-spacing: -0.05em; }
+.sol-suit { display: block; fill: currentColor; }
+.sol-corner .sol-suit { width: calc(var(--w) * 0.26); height: calc(var(--w) * 0.26); }
+.sol-photo { flex: 1; min-height: 0; border-radius: calc(var(--w) * 0.06); overflow: hidden; background: #E7E0EC; }
+.sol-photo img, .sol-back img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.sol-pips { position: relative; flex: 1; margin: 0 0 calc(var(--w) * 0.05); }
+.sol-pips .sol-suit { position: absolute; width: 21%; aspect-ratio: 1; transform: translate(-50%, -50%); }
+.sol-pips .turned { transform: translate(-50%, -50%) rotate(180deg); }
+.sol-pips.ace .sol-suit { width: 52%; }
+.sol-one { display: none; flex: 1; align-items: center; justify-content: center; }
+.sol-one .sol-suit { width: 58%; }
+.small .sol-pips, .sol-cards .sol-pips { display: none; }
+.small .sol-one, .sol-cards .sol-one { display: flex; }
+.sol-back { padding: calc(var(--w) * 0.055); }
+.sol-back img { border-radius: calc(var(--w) * 0.05); }
+
+/* ---------- The table ---------- */
+.sol-table { height: 100%; display: flex; flex-direction: column; position: relative; }
+.sol-bar { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 12px; }
+.sol-round {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font: inherit;
+  font-size: 1.2rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sol-round.muted { opacity: 0.6; }
+.sol-stat { flex: 1; max-width: 150px; text-align: center; line-height: 1.15; }
+.sol-stat span { display: block; font-size: 0.75rem; font-weight: 600; opacity: 0.85; }
+.sol-stat b { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+.sol-foot { min-height: 64px; }
+
+.sol-felt { flex: 1; min-height: 0; position: relative; margin: 0 8px; touch-action: none; }
+.sol-slot, .sol-card { position: absolute; left: 0; top: 0; width: var(--w); height: calc(var(--w) * 1.4); }
+.sol-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  border-radius: calc(var(--w) * 0.09);
+  background: rgba(0, 0, 0, 0.1);
+  color: rgba(255, 255, 255, 0.3);
+}
+.sol-slot .sol-suit { width: 46%; }
+.sol-slot.stock { font-size: calc(var(--w) * 0.5); line-height: 1; color: transparent; }
+.sol-slot.stock.again { color: #fff; cursor: pointer; }
+.sol-card { perspective: 800px; cursor: pointer; transition: transform 0.26s cubic-bezier(.2, .8, .3, 1); -webkit-user-select: none; user-select: none; }
+.sol-inner { position: absolute; inset: 0; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; transform: rotateY(180deg); transition: transform 0.3s ease; }
+.sol-card.up .sol-inner { transform: none; }
+.sol-card .sol-face, .sol-card .sol-back { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.sol-card .sol-back { transform: rotateY(180deg); }
+.still .sol-card, .still .sol-inner { transition: none; }
+.sol-card.held { transition: none; cursor: grabbing; }
+.sol-card.held .sol-face { box-shadow: 0 0 0 0.5px rgba(30, 20, 40, 0.35), 0 10px 22px rgba(10, 10, 30, 0.45); }
+/* Under a pile: no shadow, or a whole stack of them would add up to black */
+.sol-card.deep .sol-face, .sol-card.deep .sol-back { box-shadow: none; }
+.sol-card.lit .sol-face, .sol-card.lit .sol-back, .sol-slot.lit { box-shadow: 0 0 0 4px var(--sol-gold), 0 0 18px var(--sol-gold); }
+
+.sol-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 74px;
+  z-index: 400;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 10px 18px;
+  border-radius: 14px;
+  background: rgba(20, 14, 30, 0.88);
+  text-align: center;
+  font-weight: 600;
+  transform: translateX(-50%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+.sol-toast.shown { opacity: 1; }
+
+/* ---------- Buttons ---------- */
+.sol-btn {
+  min-height: 52px;
+  width: 100%;
+  padding: 0 22px;
+  border: none;
+  border-radius: 999px;
+  background: #F0EAF4;
+  color: var(--sol-ink);
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sol-btn.main { background: var(--sol-action); color: #2C1420; }
+.sol-btn.quiet { background: none; color: var(--sol-soft); font-size: 1rem; min-height: 44px; }
+.sol-btn.small { width: auto; min-height: 44px; padding: 0 18px; font-size: 1rem; white-space: nowrap; }
+.sol-foot .sol-btn:not(.main) { background: rgba(255, 255, 255, 0.18); color: #fff; }
+.sol-btn:active:not(:disabled) { transform: scale(0.97); }
+.sol-btn:disabled { opacity: 0.45; cursor: default; }
+
+/* ---------- The deck designer ---------- */
+.sol-designer { height: 100%; overflow-y: auto; padding: 16px; display: flex; }
+.sol-designer-card {
+  margin: auto;
+  width: min(1000px, 100%);
+  display: grid;
+  grid-template-columns: minmax(300px, 380px) 1fr;
+  gap: 32px;
+  padding: 28px;
+  border-radius: 28px;
+  background: #fff;
+  color: var(--sol-ink);
+}
+.sol-options { display: flex; flex-direction: column; gap: 20px; }
+.sol-options h2 { font-size: 1.9rem; line-height: 1.15; }
+.sol-options header p { color: var(--sol-soft); margin-top: 4px; }
+.sol-options h3 { font-size: 1rem; margin-bottom: 8px; }
+.sol-backs { --w: 50px; display: grid; grid-template-columns: repeat(6, var(--w)); gap: 8px; }
+.sol-back-pick, .sol-card-pick {
+  position: relative;
+  width: var(--w);
+  height: calc(var(--w) * 1.4);
+  padding: 0;
+  border: none;
+  background: none;
+  border-radius: calc(var(--w) * 0.09);
+  cursor: pointer;
+}
+.sol-back-pick[aria-pressed="true"] { box-shadow: 0 0 0 4px var(--sol-action); }
+.sol-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sol-choice button {
+  min-height: 56px;
+  padding: 6px;
+  border: 2px solid transparent;
+  border-radius: 16px;
+  background: #F4F0F7;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sol-choice button small { display: block; font-size: 0.8rem; font-weight: 500; color: var(--sol-soft); }
+.sol-choice button[aria-pressed="true"] { border-color: var(--sol-action); background: #FFF0F1; }
+.sol-preview { min-width: 0; }
+.sol-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; color: var(--sol-soft); font-weight: 600; }
+.sol-cards { --w: 104px; display: grid; grid-template-columns: repeat(auto-fill, var(--w)); justify-content: center; gap: 12px; }
+.sol-cards.every { --w: 66px; gap: 8px; max-height: 60vh; overflow-y: auto; padding: 4px; }
+.sol-credits { margin-top: 16px; font-size: 0.85rem; color: var(--sol-soft); }
+.sol-credits summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+.sol-credits ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.5; }
+.sol-credits a { color: inherit; }
+
+/* ---------- Pause, and winning ---------- */
+.sol-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 500;
+  overflow-y: auto;
+  display: flex;
+  padding: 20px;
+  background: rgba(20, 14, 30, 0.5);
+}
+.sol-sheet-card {
+  margin: auto;
+  width: min(380px, 100%);
+  padding: 26px 24px 16px;
+  border-radius: 28px;
+  background: #fff;
+  color: var(--sol-ink);
+  text-align: center;
+}
+.sol-sheet h2 { font-size: 1.9rem; margin-bottom: 18px; }
+.sol-sheet-actions { display: flex; flex-direction: column; gap: 10px; }
+.sol-results { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 18px; }
+.sol-results > div { padding: 10px 4px; border-radius: 16px; background: #F4F0F7; }
+.sol-results span { display: block; font-size: 0.8rem; font-weight: 600; color: var(--sol-soft); }
+.sol-results b { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 1000px) { .sol-cards { --w: 88px; } }
+
+/* ---------- Phones and upright tablets: one column, with Deal in reach ---------- */
+@media (max-width: 800px) and (orientation: portrait) {
+  .sol-designer-card, .sol-options { display: contents; }
+  .sol-designer {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding: 22px 18px 0;
+    background: #fff;
+    color: var(--sol-ink);
+  }
+  .sol-preview { order: 1; padding-bottom: 8px; }
+  .sol-cards { --w: min(74px, 21vw); gap: 10px; }
+  .sol-cards.every { --w: 58px; max-height: none; }
+  .sol-backs { --w: min(50px, calc((100vw - 76px) / 6)); }
+  .sol-go { order: 2; position: sticky; bottom: 0; z-index: 1; margin: auto -18px 0; padding: 10px 18px 6px; background: #fff; border-top: 1px solid #EAE3EF; }
+}
+
+/* ---------- Phones on their side ---------- */
+@media (orientation: landscape) and (max-height: 500px) {
+  .sol-bar { padding: 4px 12px; }
+  .sol-stat { display: flex; gap: 8px; align-items: baseline; justify-content: center; }
+  .sol-foot { min-height: 0; }
+  .sol-round { width: 38px; height: 38px; }
+  .sol-btn.small { min-height: 38px; }
+  .sol-toast { bottom: 52px; }
+  .sol-designer { padding: 10px; }
+  .sol-designer-card { gap: 20px; padding: 18px; }
+  .sol-options { gap: 14px; }
+  .sol-options h2 { font-size: 1.5rem; }
+  .sol-backs { --w: 40px; }
+  .sol-cards { --w: 66px; }
+  .sol-cards.every { max-height: none; }
+  .sol-sheet-card { width: min(620px, 100%); display: flex; align-items: center; gap: 20px; padding: 16px 20px; }
+  .sol-sheet-card > * { flex: 1; }
+  .sol-sheet h2 { font-size: 1.5rem; }
+  .sol-sheet-actions { gap: 6px; }
+  .sol-sheet-actions .sol-btn { min-height: 44px; }
+}

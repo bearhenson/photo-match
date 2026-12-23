@@ -164,6 +164,15 @@ button { font-family: inherit; color: inherit; }
   box-shadow: 0 6px 0 #E9D9EE, 0 10px 20px rgba(120, 80, 140, 0.12);
 }
 
+.btn-prize {
+  margin-top: 18px;
+  background: linear-gradient(180deg, #3F8F7C, #2F7566);
+  color: var(--white);
+  box-shadow: 0 6px 0 #235A4E, 0 10px 20px rgba(35, 90, 78, 0.25);
+  text-align: left;
+}
+.btn-prize small { display: block; font-size: 0.8rem; font-weight: 600; opacity: 0.9; }
+
 .btn-link {
   background: none;
   min-height: 48px;
@@ -331,6 +340,10 @@ button { font-family: inherit; color: inherit; }
   font-weight: 600;
   color: var(--ink-soft);
   text-align: center;
+}
+@media (max-width: 640px) {
+  .review-bar { flex-wrap: wrap; gap: 8px 12px; }
+  .review-bar > span { flex: 1 0 100%; font-size: 0.9rem; }
 }
 .btn-small { width: auto; min-height: 44px; padding: 0 20px; font-size: 1rem; margin: 0; flex: none; }
 .btn-review { margin-top: 14px; min-height: 52px; font-size: 1.1rem; }
