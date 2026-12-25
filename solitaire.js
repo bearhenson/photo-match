@@ -468,10 +468,12 @@
           const el = this.cards[card];
           const up = g.isFaceUp(name, i);
           const to = `translate(${spots[i].x}px, ${spots[i].y}px)`;
-          // Cards on the move pass over the ones that aren't.
-          el.style.zIndex = i + 1 + (el.style.transform !== to ? 100 : 0);
-          el.dataset.z = i + 1;
+          // Cards on the move pass over the ones that aren't, until the table
+          // settles. Not compared with `to`: the browser rounds what it's given.
+          const from = el.style.transform, flying = Number(el.style.zIndex) > Number(el.dataset.z);
           el.style.transform = to;
+          el.dataset.z = i + 1;
+          el.style.zIndex = i + 1 + (flying || el.style.transform !== from ? 100 : 0);
           el.classList.toggle("up", up);
           el.classList.toggle("deep", name[0] !== "t" && i < pile.length - 3);
           const playable = up && (name[0] === "t" || i === pile.length - 1);
