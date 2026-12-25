@@ -2,6 +2,11 @@
 
 Changes players can see, newest first. Photo Match goes live from `main` with no version numbers, so entries are grouped by the day they shipped, in the [Keep a Changelog](https://keepachangelog.com) style. When you ship a change players will notice, add a line under today's date (start the section if it isn't there).
 
+## 2026-12-24
+
+### Fixed
+- In solitaire, playing a card made the card underneath flash in front of it. The card you play now stays on top as it moves.
+
 ## 2026-12-23
 
 ### Added
