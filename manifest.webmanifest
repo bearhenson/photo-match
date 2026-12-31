@@ -1,7 +1,7 @@
 {
   "name": "Photo Match",
   "short_name": "Photo Match",
-  "description": "A memory match game made from your own photos.",
+  "description": "Memory matching and sliding puzzles with your photos, NASA pictures or calming nature.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

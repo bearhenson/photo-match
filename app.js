@@ -31,7 +31,7 @@
       // NASA's files are bigger and slower, so without this the quicker
       // Unsplash ones would nearly always fill the set first.
       groups: [(p) => p.source === "nasa", (p) => p.source !== "nasa"],
-      intro: "Space and Earth from NASA's own sites and NASA on Unsplash. Every game deals a new set.",
+      intro: "Space and Earth from NASA's own sites and NASA on Unsplash. Choose from a fresh set of pictures.",
     },
     zen: {
       name: "Zen photos",
@@ -40,7 +40,7 @@
       // waterfalls, green meadows and mountain valleys.
       pick: (slug) => slug.startsWith("zen-"),
       keep: (p) => zenSuits(p.color),
-      intro: "Calm water, greenery and wide views. Every game deals a new set.",
+      intro: "Calm water, greenery and wide views. Choose from a fresh set of pictures.",
     },
   };
 
@@ -107,7 +107,11 @@
   // when the photo didn't say, or undefined for photos saved before this
   // existed.
   let myPhotos = [];
-  let pairs = Number(safeGet("pm-pairs")) || 6;
+  let pairs = [6, 8, 12].includes(Number(safeGet("pm-pairs"))) ? Number(safeGet("pm-pairs")) : 6;
+  let mode = safeGet("pm-mode") === "slide" ? "slide" : "match";
+  let selectedPhoto = null;
+  let sliding = null;
+  let slideComplete = false;
   let source = SOURCES[safeGet("pm-source")] ? safeGet("pm-source") : "mine";
 
   // ---------- Storage (IndexedDB, on this device only) ----------
@@ -399,9 +403,15 @@
     const hint = $("thumbHint");
     hint.hidden = !items.length;
     hint.textContent = items.some((c) => c.photo) ? "👆 Tap a picture to see who took it" : ownPhotoHint();
-    const key = urls.join(" ") + "+" + waiting;
+    if (mode === "slide" && !items.some((c) => c.src === selectedPhoto?.src)) selectedPhoto = items[0] || null;
+    if (mode === "slide") {
+      hint.textContent = "👆 Choose a picture to turn into your puzzle";
+      $("selectedInfo").hidden = !selectedPhoto;
+    }
+    const key = urls.join(" ") + "+" + waiting + mode;
     if (thumbs.dataset.key === key) return; // already showing these
-    const growing = thumbs.dataset.urls && urls.join(" ").startsWith(thumbs.dataset.urls);
+    const growing = thumbs.dataset.mode === mode && thumbs.dataset.urls && urls.join(" ").startsWith(thumbs.dataset.urls);
+    thumbs.dataset.mode = mode;
     thumbs.dataset.key = key;
     thumbs.dataset.urls = urls.join(" ");
     const have = growing ? thumbs.querySelectorAll(".thumb").length : 0;
@@ -422,6 +432,10 @@
       img.alt = "";
       img.referrerPolicy = "no-referrer";
       button.appendChild(img);
+      if (mode === "slide") {
+        button.setAttribute("aria-label", `Choose ${c.photo?.title || "photo " + (have + i + 1)}`);
+        button.setAttribute("aria-pressed", String(c.src === selectedPhoto?.src));
+      }
       thumbs.appendChild(button);
     });
     for (let i = 0; i < waiting; i++) {
@@ -658,6 +672,12 @@
   // ---------- Start screen ----------
   function refreshStart(message, warn = false) {
     const mine = source === "mine";
+    document.body.dataset.mode = mode;
+    document.querySelectorAll("#puzzleType button").forEach((b) => {
+      b.classList.toggle("selected", b.dataset.mode === mode);
+      b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
+    });
+    $("selectedInfo").hidden = mode !== "slide" || !selectedPhoto;
     sourceButtons.forEach((b) => b.classList.toggle("selected", b.dataset.source === source));
     pickLabel.hidden = !mine;
     document.body.dataset.source = source;
@@ -668,9 +688,9 @@
     let n, status;
     if (mine) {
       n = myPhotos.length;
-      showThumbs(myPhotos.map((p) => ({ src: p.src, mine: p.info || {} })));
+      showThumbs(myPhotos.map((p) => ({ src: p.src, large: p.large, mine: p.info || {} })));
       pickText.textContent = n ? "Pick different photos" : "Pick photos";
-      status = n === 0 ? "Pick 6 to 12 photos to get started." : `${n} photo${n === 1 ? "" : "s"} ready`;
+      status = n === 0 ? (mode === "slide" ? "Pick 1 to 12 photos, then choose one for your puzzle." : "Pick 6 to 12 photos to get started.") : `${n} photo${n === 1 ? "" : "s"} ready`;
       if (n) {
         // Say how many told us when and where, so it's clear what to expect.
         const dated = myPhotos.filter((p) => photoDay(p.info)).length;
@@ -684,7 +704,11 @@
       const def = SOURCES[source];
       if (entry.done) {
         n = MAX_PHOTOS;
-        entry.promise.then((set) => { if (prepared[source] === entry) showThumbs(set); });
+        entry.promise.then((set) => {
+          if (prepared[source] !== entry) return;
+          showThumbs(set);
+          if (mode === "slide") playBtn.disabled = !selectedPhoto;
+        });
         // A little cheer the first time a set is shown, then the usual line.
         status = entry.justDone ? `${MESSAGES[source].done} ${def.intro}` : def.intro;
         entry.justDone = false;
@@ -703,13 +727,25 @@
     photoStatus.classList.toggle("warn", warn);
 
     // A level needs as many photos as it has pairs.
-    diffButtons.forEach((b) => { b.disabled = n >= MIN_PHOTOS && Number(b.dataset.pairs) > n; });
-    if (n >= MIN_PHOTOS && pairs > n) {
+    diffButtons.forEach((b, i) => {
+      b.disabled = mode === "match" && n >= MIN_PHOTOS && Number(b.dataset.pairs) > n;
+      b.querySelector("small").textContent = mode === "slide" ? `${i + 3} × ${i + 3}` : `${b.dataset.pairs} pairs`;
+    });
+    if (mode === "match" && n >= MIN_PHOTOS && pairs > n) {
       pairs = [...diffButtons].map((b) => Number(b.dataset.pairs)).filter((p) => p <= n).pop();
     }
     diffButtons.forEach((b) => b.classList.toggle("selected", Number(b.dataset.pairs) === pairs));
-    playBtn.disabled = n < MIN_PHOTOS;
+    diffButtons.forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.pairs) === pairs)));
+    sourceButtons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.source === source)));
+    playBtn.disabled = mode === "slide" ? !n || !selectedPhoto : n < MIN_PHOTOS;
+    playBtn.textContent = mode === "slide" ? "Let’s slide!" : "Play!";
   }
+
+  document.querySelectorAll("#puzzleType button").forEach((b) => b.addEventListener("click", () => {
+    mode = b.dataset.mode;
+    safeSet("pm-mode", mode);
+    refreshStart();
+  }));
 
   sourceButtons.forEach((b) =>
     b.addEventListener("click", () => {
@@ -720,12 +756,16 @@
     })
   );
 
+  pickLabel.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); filePicker.click(); }
+  });
+
   filePicker.addEventListener("change", async () => {
     let files = [...filePicker.files].filter((f) => f.type.startsWith("image/") || f.type === "");
     filePicker.value = "";
     if (!files.length) return;
 
-    if (files.length < MIN_PHOTOS) {
+    if (files.length < (mode === "slide" ? 1 : MIN_PHOTOS)) {
       refreshStart(`You picked ${files.length}. Please pick at least ${MIN_PHOTOS} photos.`, true);
       return;
     }
@@ -743,7 +783,7 @@
         return blob && { blob, large, info };
       }));
       const items = results.filter((r) => r.status === "fulfilled" && r.value).map((r) => r.value);
-      if (items.length < MIN_PHOTOS) {
+      if (items.length < (mode === "slide" ? 1 : MIN_PHOTOS)) {
         refreshStart(`Only ${items.length} of those photos could be opened. Please try others.`, true);
         return;
       }
@@ -859,12 +899,25 @@
     return shuffle([...picked, ...rest.slice(0, n - picked.length)]);
   }
 
-  /** Gets this game's pictures, then deals. NASA and Zen get a new set each game. */
+  /** Sliding reuses the selected photo; matching deals a fresh photo set. */
   async function newGame() {
     if (dealing) return;
     stopTimer();
     cancelFinale();
     win.hidden = true;
+    gameScreen.inert = false;
+    $("slideTools").hidden = mode !== "slide";
+    board.classList.toggle("sliding-board", mode === "slide");
+    $("slideReference").hidden = true;
+    $("slidePreview").setAttribute("aria-pressed", "false");
+    $("slidePreview").textContent = "Show picture";
+    if (mode === "slide") {
+      if (!selectedPhoto) { show(startScreen); refreshStart(); return; }
+      gameSource = source;
+      cards = [selectedPhoto];
+      dealSliding();
+      return;
+    }
     if (source === "mine") {
       gameSource = "mine";
       // Choose a fresh random set of photos each game when there are spares.
@@ -902,6 +955,9 @@
     showCredit(null);
     board.dataset.source = gameSource;
 
+    boardWrap.style.removeProperty("--slide-min");
+    board.style.width = board.style.height = "";
+    board.removeAttribute("aria-label");
     deck = shuffle(cards.flatMap((_, id) => [id, id]));
 
     board.innerHTML = "";
@@ -930,6 +986,105 @@
     });
     layoutBoard();
   }
+
+  // ---------- Sliding puzzle: same photos, clock and finale ----------
+  function dealSliding() {
+    sliding = new SlidingPuzzle([3, 4, 5][[6, 8, 12].indexOf(pairs)]).scramble();
+    slideComplete = false;
+    moves = 0;
+    startTime = 0;
+    movesEl.textContent = "0";
+    timeEl.textContent = "0:00";
+    $("slideStatus").textContent = "Puzzle scrambled. Tap a tile beside the gap.";
+    $("slideReference").src = cards[0].src;
+    showCredit(cards[0].photo);
+    board.replaceChildren();
+    board.setAttribute("aria-label", "Sliding puzzle");
+    for (let tile = 0; tile < sliding.tiles.length; tile++) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "slide-tile";
+      button.dataset.tile = tile;
+      button.dataset.id = 0;
+      button.style.backgroundImage = `url("${cards[0].src}")`;
+      button.style.backgroundSize = `${sliding.size * 100}% ${sliding.size * 100}%`;
+      button.style.backgroundPosition = `${tile % sliding.size * 100 / (sliding.size - 1)}% ${Math.floor(tile / sliding.size) * 100 / (sliding.size - 1)}%`;
+      const number = document.createElement("span");
+      number.textContent = tile + 1;
+      button.append(number);
+      button.addEventListener("click", () => moveSliding(sliding.tiles.indexOf(tile)));
+      board.append(button);
+    }
+    renderSliding();
+    layoutSliding();
+    board.querySelector('[aria-disabled="false"]').focus({ preventScroll: true });
+  }
+
+  function layoutSliding() {
+    const size = Math.floor(Math.max(44, Math.min(140, (boardWrap.clientWidth - 32) / sliding.size,
+      (boardWrap.clientHeight - 24) / sliding.size)));
+    boardWrap.style.setProperty("--slide-min", sliding.size * 44 + 24 + "px");
+    board.style.width = board.style.height = size * sliding.size + "px";
+    board.style.setProperty("--slide-cell", size + "px");
+    board.style.gridTemplateColumns = "";
+  }
+
+  function renderSliding() {
+    const n = sliding.size;
+    [...board.children].forEach((button, tile) => {
+      const index = sliding.tiles.indexOf(tile);
+      const blank = tile === n * n - 1;
+      button.style.transform = `translate(${index % n * 100}%, ${Math.floor(index / n) * 100}%)`;
+      button.classList.toggle("blank", blank && !slideComplete);
+      button.tabIndex = blank ? -1 : 0;
+      button.setAttribute("aria-hidden", String(blank && !slideComplete));
+      button.setAttribute("aria-disabled", String(slideComplete || !sliding.canMove(index)));
+      button.setAttribute("aria-label", `Tile ${tile + 1}, row ${Math.floor(index / n) + 1}, column ${index % n + 1}${!slideComplete && sliding.canMove(index) ? ", slide into gap" : ""}`);
+    });
+    $("slideUndo").disabled = slideComplete || !sliding.history.length;
+    movesEl.textContent = moves;
+  }
+
+  function moveSliding(index) {
+    if (slideComplete || !sliding.move(index)) return;
+    if (!timerId) startTimer();
+    moves++;
+    slideComplete = sliding.solved;
+    renderSliding();
+    const b = sliding.blank;
+    $("slideStatus").textContent = slideComplete ? "Picture complete!" :
+      `Move ${moves}. Gap at row ${Math.floor(b / sliding.size) + 1}, column ${b % sliding.size + 1}.`;
+    if (slideComplete) finish(board.querySelector(`[data-tile="${sliding.tiles.length - 1}"]`));
+  }
+
+  $("slideUndo").addEventListener("click", () => {
+    if (slideComplete || !sliding?.undo()) return;
+    moves++;
+    renderSliding();
+    $("slideStatus").textContent = `Move undone. ${moves} moves used.`;
+  });
+  $("slidePreview").addEventListener("click", () => {
+    const on = $("slideReference").hidden;
+    $("slideReference").hidden = !on;
+    $("slidePreview").setAttribute("aria-pressed", String(on));
+    $("slidePreview").textContent = on ? "Hide picture" : "Show picture";
+    layoutSliding();
+  });
+  $("slideNumbers").addEventListener("click", () => {
+    const off = board.classList.toggle("hide-numbers");
+    $("slideNumbers").setAttribute("aria-pressed", String(!off));
+  });
+  board.addEventListener("keydown", (e) => {
+    if (mode !== "slide" || !sliding || slideComplete) return;
+    const steps = { ArrowUp: sliding.size, ArrowDown: -sliding.size, ArrowLeft: 1, ArrowRight: -1 };
+    if (!(e.key in steps)) return;
+    e.preventDefault();
+    // Arrow keys describe the direction the piece slides, toward the gap.
+    const index = sliding.blank + steps[e.key];
+    const tile = sliding.tiles[index];
+    moveSliding(index);
+    if (tile != null && !slideComplete) board.querySelector(`[data-tile="${tile}"]`).focus({ preventScroll: true });
+  });
 
   function flip(card) {
     if (reviewing) { if (card.classList.contains("matched")) openSpot(card, cards[Number(card.dataset.id)]); return; }
@@ -977,7 +1132,7 @@
     $("winTime").textContent = fmt(elapsed);
 
     // Best scores are kept for each level, and separately for NASA and Zen.
-    const key = "pm-best-" + (gameSource === "mine" ? "" : gameSource + "-") + pairs;
+    const key = (mode === "slide" ? "pm-slide-best-" : "pm-best-") + (gameSource === "mine" ? "" : gameSource + "-") + pairs;
     let best = null;
     try { best = JSON.parse(safeGet(key)); } catch { best = null; }
     let bestText;
@@ -993,11 +1148,15 @@
     $("reviewBtn").textContent = gameSource !== "mine" ? "🔍 See who took them"
       : "🔍 When and where?";
 
+    if (mode === "slide") {
+      finaleBig = { id: 0, promise: loadImage(finaleImages(cards[0])).catch(() => null) };
+    }
     openFinale(lastTile);
   }
 
   function showWin() {
     win.hidden = false;
+    gameScreen.inert = true;
     launchConfetti();
     $("againBtn").focus({ preventScroll: true });
   }
@@ -1019,6 +1178,7 @@
 
   // Pick the column count that gives the biggest square cards for this screen.
   function layoutBoard() {
+    if (mode === "slide" && sliding) { layoutSliding(); return; }
     const n = deck.length;
     if (!n) return;
     const W = boardWrap.clientWidth - 24;
@@ -1294,6 +1454,8 @@
 
   function startReview() {
     win.hidden = true;
+    gameScreen.inert = false;
+    if (mode === "slide") { openSpot($("slidePreview"), cards[0]); return; }
     reviewing = true;
     document.body.classList.add("review");
     creditEl.hidden = true;
@@ -1508,6 +1670,7 @@
     const details = fillSpot(c);
 
     spot.hidden = false;
+    startScreen.inert = gameScreen.inert = true;
     spotTile = tile;
     const from = tile.getBoundingClientRect();
     const to = spotCard.getBoundingClientRect();
@@ -1527,8 +1690,15 @@
   // Before the game, the thumbnails work the same way.
   thumbs.addEventListener("click", (e) => {
     const thumb = e.target.closest(".thumb");
-    if (thumb) openSpot(thumb, thumbItems[Number(thumb.dataset.i)]);
+    if (!thumb) return;
+    if (mode === "slide") {
+      selectedPhoto = thumbItems[Number(thumb.dataset.i)];
+      thumbs.querySelectorAll(".thumb").forEach((b) => b.setAttribute("aria-pressed", String(b === thumb)));
+      refreshStart();
+    } else openSpot(thumb, thumbItems[Number(thumb.dataset.i)]);
   });
+
+  $("selectedInfo").addEventListener("click", () => openSpot($("selectedInfo"), selectedPhoto));
 
   /** Turns the card back to its photo and puts it back where it came from. */
   async function closeSpot(now = false) {
@@ -1538,11 +1708,14 @@
     let anims = [];
     const done = () => {
       spot.hidden = true;
+      startScreen.inert = false;
+      gameScreen.inert = !win.hidden || !finale.hidden;
       spotCard.classList.remove("flipped");
       tile.style.visibility = "";
       // Clear the closing fade and shrink, or they'd keep the next card
       // invisible (they hold their last frame until cancelled).
       anims.forEach((a) => a.cancel());
+      if (!now && tile.isConnected) tile.focus({ preventScroll: true });
     };
     if (now || reduceMotion() || !tile.isConnected) return done();
     const flipped = spotCard.classList.contains("flipped");
@@ -1588,7 +1761,7 @@
       tools: [tableMuteBtn],
       closeLabel: "Back to Photo Match",
       onClose() {
-        gameScreen.inert = false;
+        gameScreen.inert = !fromReview;
         win.hidden = fromReview;
         $(fromReview ? "reviewSolitaire" : "solitaireBtn").focus({ preventScroll: true });
       },
@@ -1719,9 +1892,29 @@
   });
   $("restartBtn").addEventListener("click", newGame);
   $("againBtn").addEventListener("click", newGame);
-  const goHome = () => { stopTimer(); cancelFinale(); win.hidden = true; endReview(); show(startScreen); refreshStart(); };
+  const goHome = () => { gameScreen.inert = false; stopTimer(); cancelFinale(); win.hidden = true; endReview(); show(startScreen); refreshStart(); playBtn.focus(); };
   $("homeBtn").addEventListener("click", goHome);
   $("winHomeBtn").addEventListener("click", goHome);
+
+  document.addEventListener("keydown", (e) => {
+    const dialog = !spot.hidden ? spot : !finale.hidden ? finale : !win.hidden ? win : null;
+    if (!dialog) return;
+    if (e.key === "Escape" && dialog === win) {
+      win.hidden = true;
+      gameScreen.inert = false;
+      $("restartBtn").focus();
+    }
+    if (e.key !== "Tab") return;
+    const controls = [...dialog.querySelectorAll('button, a[href], select, [tabindex="0"]')]
+      .filter((el) => !el.disabled && el.getClientRects().length);
+    const first = controls[0], last = controls[controls.length - 1];
+    if (!first) return;
+    if (e.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+      e.preventDefault(); last.focus();
+    } else if (!e.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+      e.preventDefault(); first.focus();
+    }
+  });
 
   let resizeTimer;
   const onResize = () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => {

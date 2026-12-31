@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Photo Match</title>
-  <meta name="description" content="A memory match game made from your own photos.">
+  <meta name="description" content="Memory matching and sliding puzzles with your photos, NASA pictures or calming nature.">
   <meta name="theme-color" content="#FFE3CF">
 
   <!-- Home Screen / full-screen app support -->
@@ -25,7 +25,15 @@
     <div class="start-card">
       <div class="start-main">
       <h1 class="title">Photo <span>Match</span></h1>
-      <p class="subtitle">Turn your favorite photos into a memory game.</p>
+      <p class="subtitle">Match pairs or piece a favorite photo back together.</p>
+
+      <fieldset class="difficulty" id="puzzleType">
+        <legend>Game</legend>
+        <div class="seg">
+          <button type="button" data-mode="match">Photo Match<small>find the pairs</small></button>
+          <button type="button" data-mode="slide">Sliding Puzzle<small>piece it together</small></button>
+        </div>
+      </fieldset>
 
       <fieldset class="difficulty source" id="source">
         <legend>Photos</legend>
@@ -37,10 +45,11 @@
       </fieldset>
 
       <div id="thumbs" class="thumbs" aria-live="polite"></div>
+      <button type="button" id="selectedInfo" class="btn btn-link" hidden>About the selected photo</button>
       <p id="thumbHint" class="thumb-hint" hidden></p>
       <p id="photoStatus" class="status">Pick 6 to 12 photos to get started.</p>
 
-      <label class="btn btn-secondary" for="filePicker" id="pickLabel">
+      <label class="btn btn-secondary" for="filePicker" id="pickLabel" role="button" tabindex="0">
         <span aria-hidden="true">🖼️</span> <span id="pickText">Pick photos</span>
       </label>
       <input id="filePicker" type="file" accept="image/*" multiple hidden>
@@ -88,6 +97,16 @@
       <button type="button" id="muteBtn" class="icon-btn" aria-label="Mute" hidden>🔊</button>
       <button type="button" id="restartBtn" class="icon-btn" aria-label="Reshuffle">↻</button>
     </header>
+    <div id="slideTools" class="slide-tools" hidden>
+      <p id="slideHint">Tap a tile beside the gap. Put the numbers in order, with the gap last.</p>
+      <div class="slide-actions">
+        <button type="button" id="slideUndo" class="btn btn-secondary btn-small" disabled>↩ Undo</button>
+        <button type="button" id="slidePreview" class="btn btn-secondary btn-small" aria-pressed="false">Show picture</button>
+        <button type="button" id="slideNumbers" class="btn btn-secondary btn-small" aria-pressed="true">Numbers</button>
+      </div>
+      <img id="slideReference" class="slide-reference" alt="The finished puzzle picture" hidden>
+      <p id="slideStatus" class="sr-only" role="status"></p>
+    </div>
     <div id="boardWrap" class="board-wrap">
       <div id="board" class="board"></div>
     </div>
@@ -114,7 +133,7 @@
   <!-- WIN OVERLAY -->
   <div id="win" class="overlay" hidden>
     <div id="confetti" class="confetti" aria-hidden="true"></div>
-    <div class="win-card" role="dialog" aria-labelledby="winTitle">
+    <div class="win-card" role="dialog" aria-modal="true" aria-labelledby="winTitle">
       <div class="win-main">
       <div class="win-emoji" aria-hidden="true">🎉</div>
       <h2 id="winTitle">You did it!</h2>
@@ -155,6 +174,7 @@
 
   <script src="solitaire-engine.js"></script>
   <script src="solitaire.js"></script>
+  <script src="sliding-engine.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
