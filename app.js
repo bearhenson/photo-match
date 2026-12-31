@@ -405,7 +405,7 @@
     hint.textContent = items.some((c) => c.photo) ? "👆 Tap a picture to see who took it" : ownPhotoHint();
     if (mode === "slide" && !items.some((c) => c.src === selectedPhoto?.src)) selectedPhoto = items[0] || null;
     if (mode === "slide") {
-      hint.textContent = "👆 Choose a picture to turn into your puzzle";
+      hint.textContent = "👆 Tap a picture to choose it. Tap it again to read about it";
       $("selectedInfo").hidden = !selectedPhoto;
     }
     const key = urls.join(" ") + "+" + waiting + mode;
@@ -879,8 +879,8 @@
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   }
 
-  function startTimer() {
-    startTime = Date.now();
+  function startTimer(elapsed = 0) {
+    startTime = Date.now() - elapsed;
     timerId = setInterval(() => { timeEl.textContent = fmt(Date.now() - startTime); }, 250);
   }
   function stopTimer() {
@@ -1450,12 +1450,13 @@
   const reviewBar = $("reviewBar");
   let reviewing = false;
   let spotTile = null;         // the board tile that's lifted out
+  let pausedAt = null;         // ms played when the card opened mid-game: reading doesn't count
   const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function startReview() {
     win.hidden = true;
     gameScreen.inert = false;
-    if (mode === "slide") { openSpot($("slidePreview"), cards[0]); return; }
+    if (mode === "slide") { openSpot($("slideAbout"), cards[0]); return; }
     reviewing = true;
     document.body.classList.add("review");
     creditEl.hidden = true;
@@ -1666,6 +1667,7 @@
   /** Lifts a tile off the board, enlarges it, and flips it to its credits. */
   function openSpot(tile, c) {
     if (spotTile || !c) return;
+    if (timerId) { pausedAt = Date.now() - startTime; stopTimer(); }
     spotCard.classList.remove("flipped");
     const details = fillSpot(c);
 
@@ -1692,13 +1694,17 @@
     const thumb = e.target.closest(".thumb");
     if (!thumb) return;
     if (mode === "slide") {
-      selectedPhoto = thumbItems[Number(thumb.dataset.i)];
+      const photo = thumbItems[Number(thumb.dataset.i)];
+      if (photo.src === selectedPhoto?.src) { openSpot(thumb, photo); return; }
+      selectedPhoto = photo;
       thumbs.querySelectorAll(".thumb").forEach((b) => b.setAttribute("aria-pressed", String(b === thumb)));
       refreshStart();
     } else openSpot(thumb, thumbItems[Number(thumb.dataset.i)]);
   });
 
   $("selectedInfo").addEventListener("click", () => openSpot($("selectedInfo"), selectedPhoto));
+  // During a sliding puzzle and once it's solved. The reference picture opens it too.
+  ["slideAbout", "slideReference"].forEach((id) => $(id).addEventListener("click", () => openSpot($(id), cards[0])));
 
   /** Turns the card back to its photo and puts it back where it came from. */
   async function closeSpot(now = false) {
@@ -1712,6 +1718,8 @@
       gameScreen.inert = !win.hidden || !finale.hidden;
       spotCard.classList.remove("flipped");
       tile.style.visibility = "";
+      if (pausedAt != null) startTimer(pausedAt);
+      pausedAt = null;
       // Clear the closing fade and shrink, or they'd keep the next card
       // invisible (they hold their last frame until cancelled).
       anims.forEach((a) => a.cancel());
