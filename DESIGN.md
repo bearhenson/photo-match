@@ -33,3 +33,11 @@ Consulted Apple layout and accessibility guidance: https://developer.apple.com/d
 - Inspected rendered screenshots at 375 × 812 phone portrait, 812 × 375 phone landscape, 744 × 1133 tablet portrait, 1133 × 744 tablet landscape and 1280 × 720 desktop. In revised phone landscape, Hard plus its reference fit without vertical scrolling and tiles measured 56 CSS px. Portrait phone tiles measured 114 CSS px in Easy. Tablet Hard tiles measured 140 CSS px. These are browser viewport checks, not physical device results.
 - Inspected accessible tile names, pressed state, initial board focus and completion focus. Browser console showed no application errors in checked flows.
 - Remaining checks after Scott's release approval: physical iPhone/iPad touch and VoiceOver, 200% browser zoom/larger system text, actual reduced-motion/reduced-transparency settings, full contrast audit, installed Home Screen/offline upgrade and denied-storage/network-failure cases. No full accessibility conformance claim. Scott authorized release with these verification gaps disclosed.
+
+## Live release verification — 31 December 2026
+
+PR #10 merged to main as `0a0466e562949d76ad146ada0256a7aa13e66c93`. GitHub Pages deployment 53023117554 completed successfully. On the public Photo Match site, verified the updated start description, Sliding Puzzle difficulty choices, live Zen photo selection, starting a round, Show picture / Hide picture, legal tile movement and Undo; no application console errors were reported in this check. All 17 Node tests and the required changelog check passed before merge.
+
+Verified the published EarthFun Collection at https://scotthenson.notion.site/earthfun: the overview and Photo Match section describe both puzzle types, all three grid sizes and the picture reference, numbers and Undo. README, CLAUDE.md, architecture, changelog, credits and decision records are synced with their Notion masters. The sync helper still falsely reports the present, unchanged `.claude/rules/ponytail.md` as deleted because its local file scan excludes `.claude`; no file or Notion page was deleted.
+
+Physical-device, VoiceOver, zoom, full contrast and installed/offline checks listed above remain unverified.
