@@ -14,7 +14,7 @@ Changes players can see, newest first. Photo Match goes live from `main` with no
 
 ### Fixed
 
-- In Sliding Puzzle, you can get to a photo's information wherever you see it: tap the chosen thumbnail again, or use the new About photo button (or tap the finished picture) during the puzzle and after it's solved.
+- In Sliding Puzzle, you can get to a photo's information wherever you see it: tap the chosen thumbnail again, or use the new About photo button (or tap the finished picture) during the puzzle and after it's solved. The timer pauses while you read.
 
 ## 2026-12-24
 

@@ -879,8 +879,8 @@
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   }
 
-  function startTimer() {
-    startTime = Date.now();
+  function startTimer(elapsed = 0) {
+    startTime = Date.now() - elapsed;
     timerId = setInterval(() => { timeEl.textContent = fmt(Date.now() - startTime); }, 250);
   }
   function stopTimer() {
@@ -1450,6 +1450,7 @@
   const reviewBar = $("reviewBar");
   let reviewing = false;
   let spotTile = null;         // the board tile that's lifted out
+  let pausedAt = null;         // ms played when the card opened mid-game: reading doesn't count
   const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function startReview() {
@@ -1666,6 +1667,7 @@
   /** Lifts a tile off the board, enlarges it, and flips it to its credits. */
   function openSpot(tile, c) {
     if (spotTile || !c) return;
+    if (timerId) { pausedAt = Date.now() - startTime; stopTimer(); }
     spotCard.classList.remove("flipped");
     const details = fillSpot(c);
 
@@ -1716,6 +1718,8 @@
       gameScreen.inert = !win.hidden || !finale.hidden;
       spotCard.classList.remove("flipped");
       tile.style.visibility = "";
+      if (pausedAt != null) startTimer(pausedAt);
+      pausedAt = null;
       // Clear the closing fade and shrink, or they'd keep the next card
       // invisible (they hold their last frame until cancelled).
       anims.forEach((a) => a.cancel());
