@@ -1,6 +1,6 @@
 # 0005: Sliding puzzles share Photo Match's photos and presentation
 
-Date: 31 December 2026. Status: Accepted for local implementation; pending product review.
+Date: 31 December 2026. Status: Accepted; Scott approved merging and publishing on 31 December 2026.
 
 ## Context
 

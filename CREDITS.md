@@ -5,6 +5,7 @@ The people, organizations and tools Photo Match draws on. Being listed is a than
 ## Made with
 
 - [Claude Code](https://claude.com/product/claude-code) by Anthropic: building the game
+- [Codex](https://openai.com/codex/) by OpenAI: building Sliding Puzzle and release verification
 - [Ponytail](https://github.com/DietrichGebert/ponytail) by Dietrich Gebert (MIT): the coding rules
 - [Notion](https://www.notion.com/): the home of these docs
 - [GitHub](https://github.com/): the code, and the live site on GitHub Pages

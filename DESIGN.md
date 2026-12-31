@@ -1,6 +1,6 @@
 # Photo Match design
 
-Status: implemented locally on 31 December 2026; awaiting Scott's review. This describes Photo Match and its new Sliding Puzzle mode, not a released change.
+Status: released from main on 31 December 2026 with Scott's explicit approval to merge and publish. This describes Photo Match and its Sliding Puzzle mode. The checks below distinguish browser evidence from remaining physical-device and accessibility verification.
 
 ## Users, platforms and personality
 
@@ -32,4 +32,4 @@ Consulted Apple layout and accessibility guidance: https://developer.apple.com/d
 - Completed a 3 × 3 puzzle with ordinary tile clicks, verified restored picture, finale, results and separate best score. Verified move/undo, reference show/hide, numbers, keyboard arrow movement, reshuffle and return to setup. Completed the existing six-pair matching flow and returned to photo review.
 - Inspected rendered screenshots at 375 × 812 phone portrait, 812 × 375 phone landscape, 744 × 1133 tablet portrait, 1133 × 744 tablet landscape and 1280 × 720 desktop. In revised phone landscape, Hard plus its reference fit without vertical scrolling and tiles measured 56 CSS px. Portrait phone tiles measured 114 CSS px in Easy. Tablet Hard tiles measured 140 CSS px. These are browser viewport checks, not physical device results.
 - Inspected accessible tile names, pressed state, initial board focus and completion focus. Browser console showed no application errors in checked flows.
-- Remaining checks before release: physical iPhone/iPad touch and VoiceOver, 200% browser zoom/larger system text, actual reduced-motion/reduced-transparency settings, full contrast audit, installed Home Screen/offline upgrade and denied-storage/network-failure cases. No full accessibility conformance claim. No release is implied by passing rules tests.
+- Remaining checks after Scott's release approval: physical iPhone/iPad touch and VoiceOver, 200% browser zoom/larger system text, actual reduced-motion/reduced-transparency settings, full contrast audit, installed Home Screen/offline upgrade and denied-storage/network-failure cases. No full accessibility conformance claim. Scott authorized release with these verification gaps disclosed.

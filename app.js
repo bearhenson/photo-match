@@ -31,7 +31,7 @@
       // NASA's files are bigger and slower, so without this the quicker
       // Unsplash ones would nearly always fill the set first.
       groups: [(p) => p.source === "nasa", (p) => p.source !== "nasa"],
-      intro: "Space and Earth from NASA's own sites and NASA on Unsplash. Every game deals a new set.",
+      intro: "Space and Earth from NASA's own sites and NASA on Unsplash. Choose from a fresh set of pictures.",
     },
     zen: {
       name: "Zen photos",
@@ -40,7 +40,7 @@
       // waterfalls, green meadows and mountain valleys.
       pick: (slug) => slug.startsWith("zen-"),
       keep: (p) => zenSuits(p.color),
-      intro: "Calm water, greenery and wide views. Every game deals a new set.",
+      intro: "Calm water, greenery and wide views. Choose from a fresh set of pictures.",
     },
   };
 

@@ -8,7 +8,7 @@ Short notes on the big choices in Photo Match: what we decided, why, and what it
 | 0002 | `0002-read-pale-blue-photo-list.md`: NASA and Zen pictures come from Pale Blue · Web's photo list | Accepted |
 | 0003 | `0003-solitaire-stands-alone.md`: solitaire stands apart from Photo Match, so other projects can use it | Accepted |
 | 0004 | `0004-ponytail-rules.md`: Claude works here in Ponytail mode, from a rules file in the repository | Accepted |
-| 0005 | `0005-sliding-puzzles.md`: sliding puzzles share Photo Match's photos and presentation | Accepted for local implementation |
+| 0005 | `0005-sliding-puzzles.md`: sliding puzzles share Photo Match's photos and presentation | Accepted |
 
 ## Writing a new one
 

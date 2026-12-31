@@ -2,7 +2,7 @@
 
 Changes players can see, newest first. Photo Match goes live from `main` with no version numbers, so entries are grouped by the day they shipped, in the [Keep a Changelog](https://keepachangelog.com) style. When you ship a change players will notice, add a line under today's date (start the section if it isn't there).
 
-## Unreleased
+## 2026-12-31
 
 ### Added
 
@@ -10,7 +10,7 @@ Changes players can see, newest first. Photo Match goes live from `main` with no
 
 ### Changed
 
-- Wider start screens use two columns; sliding controls and reference sit beside the board on phones held sideways. Added keyboard photo picking, selection announcements and modal focus handling.
+- Wider start screens use two columns; sliding controls and reference sit beside the board on phones held sideways. Added keyboard photo picking, selection announcements and modal focus handling. Updated public app descriptions, the project overview and The EarthFun Collection to cover both puzzle types.
 ## 2026-12-24
 
 ### Fixed
