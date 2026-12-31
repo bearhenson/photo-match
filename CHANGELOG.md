@@ -2,6 +2,15 @@
 
 Changes players can see, newest first. Photo Match goes live from `main` with no version numbers, so entries are grouped by the day they shipped, in the [Keep a Changelog](https://keepachangelog.com) style. When you ship a change players will notice, add a line under today's date (start the section if it isn't there).
 
+## Unreleased
+
+### Added
+
+- Sliding Puzzle with the existing Mine, NASA and Zen photos: choose a picture, play Easy (3 × 3), Medium (4 × 4) or Hard (5 × 5), show or hide the reference picture while playing, toggle numbers and undo moves. Scrambles are always solvable, with separate best scores and the photo finale.
+
+### Changed
+
+- Wider start screens use two columns; sliding controls and reference sit beside the board on phones held sideways. Added keyboard photo picking, selection announcements and modal focus handling.
 ## 2026-12-24
 
 ### Fixed

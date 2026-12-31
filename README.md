@@ -1,6 +1,17 @@
 # Photo Match
 
-A memory match game made from your own photos, NASA's pictures, or calming nature photos. Plain HTML, CSS and JavaScript, with no build step.
+Memory matching and sliding puzzles made from your own photos, NASA's pictures, or calming nature photos. Plain HTML, CSS and JavaScript, with no build step.
+
+## Sliding Puzzle — ready for review
+
+Choose **Sliding Puzzle** on the start screen, then **Mine**, **NASA** or **Zen**. Tap a thumbnail to choose the picture and **About the selected photo** for its details. Your own photos need just one picture for this mode; Photo Match still needs six.
+
+- **Easy:** 3 × 3; **Medium:** 4 × 4; **Hard:** 5 × 5, with one empty space. Tap a tile beside the gap to slide it, or use the arrow keys with the board focused. Numbers show the goal order; the gap belongs at bottom right. Every scramble is solvable.
+- **Show picture / Hide picture** keeps the finished square photo visible while you play, without changing your board or score. **Numbers** toggles the tile numbers. **Undo** restores your last position and counts as another move.
+- Reshuffle and Play again use the same chosen photo. Go back to choose another. Completion uses the photo finale, results, credits and solitaire prize. Sliding best scores are separate from matching, by source and difficulty.
+- Photos use the existing square crop and device-only storage. Saved photos and best scores remain across visits; the round itself ends on reload or when you leave it.
+
+Implemented on a feature branch, pending review and release. The live site is unchanged until this work reaches main. Design and verification details are in `DESIGN.md`.
 
 **Play it:** https://bearhenson.github.io/photo-match/ (add it to your Home Screen for a full-screen app: see below).
 
@@ -50,7 +61,8 @@ A memory match game made from your own photos, NASA's pictures, or calming natur
 | `app.js` | Game logic, the finale, on-device photo storage, your photos' dates and places (read from their Exif) and place names (from OpenStreetMap), and the NASA and Zen pictures (from Pale Blue · Web's `data/catalogue.json`) |
 | `solitaire-engine.js` | The rules of solitaire, and nothing else |
 | `solitaire.js`, `solitaire.css` | The deck designer and the solitaire table. They know nothing about Photo Match, so other projects can use them (below) |
-| `tests/` | Tests of the solitaire rules. Run them with `node --test` |
+| `sliding-engine.js` | Sliding puzzle moves, undo and solvable shuffling, independent of the page |
+| `tests/` | Tests of the solitaire and sliding puzzle rules. Run them with `node --test` |
 | `zen-sound.js` | The calming sounds, made as they play. A copy of Pale Blue · Web's `site/zen-sound.js`: copy it again when that one changes |
 | `manifest.webmanifest` | Home Screen app settings (name, icons, full screen) |
 | `sw.js` | Offline support |

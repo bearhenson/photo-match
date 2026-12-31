@@ -16,6 +16,11 @@ Photo Match is a static web app: plain HTML, CSS and JavaScript with no build st
 | `solitaire.js`, `solitaire.css` | The deck designer and the table: layout, taps and drags, the clock and the win. `app.js` calls `Solitaire.open()` with the pictures and their credits; nothing in these files knows about Photo Match |
 | `zen-sound.js` | The calming sounds, made in the browser as they play. An unchanged copy of Pale Blue · Web's `site/zen-sound.js` |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline support and the home-screen app. Bump the version in `sw.js` with every change |
+## Sliding puzzles (implemented for review)
+
+The game choice and photo selection reuse the start screen. `sliding-engine.js` contains adjacency, undo and shuffling rules with a Node export for tests and a browser global, following the solitaire engine pattern. `app.js` draws the selected photo as a 3 × 3, 4 × 4 or 5 × 5 board and shares the timer, credits, sound, finale and results. Legal moves from the solved board guarantee solvable scrambles. Show picture keeps an optional reference visible while play continues. Replay keeps the selected image.
+
+One own photo is enough for sliding; matching still requires six. The IndexedDB schema is unchanged. `pm-mode` remembers the game choice and `pm-slide-best-*` keeps sliding scores separate from matching; round progress is not persisted. The service worker caches the engine. See `DESIGN.md` for acceptance checks and pending device verification.
 
 ## Where the pictures come from
 
