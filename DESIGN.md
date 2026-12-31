@@ -11,9 +11,9 @@ Shared standard: Project Docs, Project = All projects, Path = DESIGN-STANDARD.md
 ## Primary flows
 
 - Choose Photo Match or Sliding Puzzle, then Mine, NASA or Zen. Existing matching retains 6, 8 and 12 pairs. Sliding uses Easy 3 × 3, Medium 4 × 4 and Hard 5 × 5.
-- Sliding: choose a thumbnail, optionally read About the selected photo, choose difficulty, then play. One local photo is enough; matching still needs six. Import uses the existing device-only storage and replaces the previous set, as before.
+- Sliding: choose a thumbnail, optionally tap it again or read About the selected photo, choose difficulty, then play. One local photo is enough; matching still needs six. Import uses the existing device-only storage and replaces the previous set, as before.
 - Slide only a tile sharing an edge with the gap. The goal is tile-number order with the gap at bottom right. Every scramble comes from legal moves from the solution. Tap or use Enter/Space on a tile; arrow keys slide a neighboring piece in the indicated direction while the board has focus.
-- Show picture keeps the finished square photo visible alongside play until Hide picture is tapped. This changes neither the board nor the score. Numbers can be hidden. Undo restores the previous position and counts as another move, preserving meaningful best scores.
+- Show picture keeps the finished square photo visible alongside play until Hide picture is tapped. This changes neither the board nor the score. Numbers can be hidden. Undo restores the previous position and counts as another move, preserving meaningful best scores. About photo, or a tap on the reference picture, opens the photo's details during play and after completion.
 - Reshuffle and Play again scramble the same chosen photo. Home returns to photo and difficulty selection. Completion restores the missing piece, opens the existing photo finale, then results, photo details and the solitaire prize. Best scores remain separate from matching and per source and difficulty.
 - NASA and Zen share existing loading, retry messages, credits and source links. No new external service or dependency. Puzzle progress is held in memory, like matching: reload or leaving the game ends the round; saved photos and best scores remain.
 

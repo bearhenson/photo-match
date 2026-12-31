@@ -881,7 +881,7 @@ body[data-mode="slide"] .board-wrap { min-height: var(--slide-min, 244px); flex-
 .slide-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
 .slide-actions .btn { width: auto; min-width: 90px; min-height: 44px; font-size: 0.95rem; padding: 6px 16px; }
 .slide-actions [aria-pressed="true"] { background: #E6DEF9; box-shadow: 0 4px 0 #C7B7E8; }
-.slide-reference { display: block; width: 128px; height: 128px; object-fit: cover; border-radius: 12px; margin: 14px auto 4px; }
+.slide-reference { display: block; width: 128px; height: 128px; object-fit: cover; border-radius: 12px; margin: 14px auto 4px; cursor: pointer; }
 .sliding-board { position: relative; display: block; border-radius: 18px; background: #D6C7DE; box-shadow: 0 12px 30px #79566C30; flex: none; }
 .slide-tile {
   position: absolute; top: 0; left: 0;

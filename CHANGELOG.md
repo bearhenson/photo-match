@@ -11,6 +11,11 @@ Changes players can see, newest first. Photo Match goes live from `main` with no
 ### Changed
 
 - Wider start screens use two columns; sliding controls and reference sit beside the board on phones held sideways. Added keyboard photo picking, selection announcements and modal focus handling. Updated public app descriptions, the project overview and The EarthFun Collection to cover both puzzle types.
+
+### Fixed
+
+- In Sliding Puzzle, you can get to a photo's information wherever you see it: tap the chosen thumbnail again, or use the new About photo button (or tap the finished picture) during the puzzle and after it's solved.
+
 ## 2026-12-24
 
 ### Fixed
